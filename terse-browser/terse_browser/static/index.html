@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TERSE Browser</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <div class="ambient" aria-hidden="true"></div>
+
+  <div class="shell">
+    <header class="top glass">
+      <div class="brand">
+        <span class="mark">T</span>
+        <div>
+          <h1>TERSE Browser</h1>
+          <p class="tag">
+            same surface as the AI —
+            <code>terse_command</code>(declarations, queries, namespace)
+            · <a class="nav-link" href="/converter" title="Cut/paste TERSE ↔ JSON (same app)">JSON converter</a>
+          </p>
+        </div>
+      </div>
+      <div class="store-row">
+        <label class="store-label" for="namespace">namespace</label>
+        <input
+          id="namespace"
+          class="store-input"
+          type="text"
+          spellcheck="false"
+          autocomplete="off"
+          placeholder="default"
+          value="default"
+        />
+        <button type="button" id="btn-check" class="btn ghost" title="Resolve namespace">Check</button>
+        <button type="button" id="btn-info" class="btn glass-btn" title="terse_info (TERSE)">Info</button>
+        <label class="toggle" title="Syntax highlight TERSE (TextMate scopes from vscode-plugin)">
+          <input type="checkbox" id="toggle-hl" checked />
+          highlight
+        </label>
+        <span id="store-status" class="store-status" aria-live="polite"></span>
+      </div>
+    </header>
+
+    <main id="log" class="log glass" aria-label="Session log"></main>
+
+    <footer class="composer glass">
+      <div class="channels-row">
+        <div class="channel-pane">
+          <label class="channel-label" for="declarations">declarations</label>
+          <textarea
+            id="declarations"
+            class="terse-input"
+            spellcheck="false"
+            autocomplete="off"
+            rows="5"
+            placeholder="# Chars&#10;## Kell(+wounded)"
+            wrap="off"
+            aria-label="declarations — mutations"
+          ></textarea>
+        </div>
+        <div class="channel-pane">
+          <label class="channel-label" for="queries">queries</label>
+          <textarea
+            id="queries"
+            class="terse-input"
+            spellcheck="false"
+            autocomplete="off"
+            rows="5"
+            placeholder="?&#10;? Chars.Kell"
+            wrap="off"
+            aria-label="queries — post-mutation reads"
+          ></textarea>
+        </div>
+        <button type="button" id="btn-send" class="btn send" title="terse_command — one call">Send</button>
+      </div>
+      <p class="hint">
+        one call · declarations then queries · namespace selects the store ·
+        Enter to send · Shift+Enter newline · info is TERSE (no paths) ·
+        create namespaces out of band (<code>terse-mcp init --namespace …</code>)
+      </p>
+    </footer>
+  </div>
+
+  <script src="/static/app.js" type="module"></script>
+</body>
+</html>

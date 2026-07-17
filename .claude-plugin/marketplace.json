@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
+  "name": "terse",
+  "description": "TERSE — a hierarchical state language for humans and AI agents. Plugins that wire TERSE state stores into AI coding tools.",
+  "owner": {
+    "name": "Lou Houlemarde",
+    "email": "lou.houlemarde@gmail.com"
+  },
+  "plugins": [
+    {
+      "name": "terse",
+      "source": "./terse-integrations/claude-plugin",
+      "description": "Durable, structured state for Claude Code sessions and agents — bundles the terse-mcp server and a discovery skill.",
+      "category": "state-and-memory",
+      "keywords": [
+        "terse",
+        "state",
+        "memory",
+        "persistence",
+        "mcp",
+        "agent"
+      ]
+    }
+  ]
+}

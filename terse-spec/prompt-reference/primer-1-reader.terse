@@ -1,0 +1,52 @@
+//The following terse is a static self-describing primer. Do not issue commands or queries against it.
+//This file is itself valid TERSE 0.2.8 — its shape teaches the format.
+
+# TERSE Reader Primer(v0.2.8)
+"""
+Containers start with # (hash count = depth). Objects are bare names under
+them. (...) holds attributes split by ; — a flag is any telegraphic phrase;
+`key: value` (colon-SPACE) makes a typed identifier: bool, int, float, date
+(2026-07-08 or 03/15/2024), else string (quotes optional: class: fighter
+equals class: "fighter"). A bare : without a space is literal text, so
+`ratio 3:1` is one flag. Comments run from // to end of line.
+Sibling order is state — never sorted; can be meaningful in some domains.
+"""
+
+## Anatomy Example(from an imaginary game state)
+### Kell(level: 5; class: fighter; wounded; carries sword)  //two identifiers, two flags
+current location @Places.Resort  //reference to other state, resolved or not
+#### Important Inventory
+steel sword(rusty; damage: 35; weight: 12.5)  //flags and typed identifiers mix freely
+//Container markers act like markdown headers whose depth may rise or fall.
+//No whitespace before the #; each deeper level adds one hash.
+
+## Note about text and strings("attributes can be traditional strings; usually longer w/ fuller character sets")
+"""
+Triple-quoted blocks hold free-form text, under containers only.
+Sole escape inside: \""" for a literal triple-quote.
+ONE text payload per container — a later block or quoted line silently
+replaces the earlier one. Keep prose together.
+"""
+dont forget(more state can follow a text block)
+
+## Queries(sent as text; start with ? plus a space; "directives ride one [tail]")
+containers two deep("? [DEPTH 2; CONTAINERS]"; the map — start here)
+whole state("?"; caution on large stores)
+exact path("? Characters.Kell"; node plus full subtree)
+wildcard slot("? Places.*")
+filter("? Items.* [WHERE Its.damage > 30]"; missing attr = silently false)
+flag check("? Cases.* [WHERE Its HAS urgent]"; attribute-name existence; exact)
+text hunt("? People [CONTAINS \"fishing\"]"; case-insensitive substring over raw text state)
+by date("? Events.* [WHEN 2026]")
+follow refs("? Heroes.Kell [REFERENCES]")
+combined("? Notes.* [DEPTH 2; CONTAINS \"urgent\"; WHERE Its HAS priority]")
+
+## Results
+always valid TERSE(re-declarable as-is)
+ancestors preserved(headers with attrs show where each match lives)
+multi-query calls union(deduped; state order)
+
+## Recovery(empty result is a wrong guess, not an error)
+step 1("? [DEPTH 2; CONTAINERS]"; see the real shape)
+step 2(read the names; the state is the schema)
+step 3(retry exact; or CONTAINS to hunt text)

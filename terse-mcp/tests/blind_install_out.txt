@@ -1,0 +1,164 @@
+=== initialize ===
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "protocolVersion": "2024-11-05",
+    "capabilities": {
+      "experimental": {},
+      "prompts": {
+        "listChanged": false
+      },
+      "resources": {
+        "subscribe": false,
+        "listChanged": false
+      },
+      "tools": {
+        "listChanged": false
+      }
+    },
+    "serverInfo": {
+      "name": "terse",
+      "version": "1.27.0"
+    },
+    "instructions": "You are connected to a TERSE state store.\n\nLabel: (unlabeled TERSE store)\nDescription: (no description provided)\n\n``terse://spec/quickstart`` = this sheet; ``terse://spec/full`` =\nfull guide. Tools: ``terse_command`` (both channels), ``terse_info``\n(introspect).\n\n## Call model \u2014 one call, two channels\n``terse_command(declarations=None, queries=None, namespace)``: both\nchannels optional multiline strings; at least one required.\n``declarations`` (mutations) runs first; ``queries`` (``?`` lines,\n``//`` comments) ALWAYS runs AFTER against the same store \u2014 reading\njust-applied changes. **Commands never return results** \u2014 ``queries``\noutput is the returned content. **One call does everything \u2014 NEVER\nsplit a write and its read-back.** Errors on ``declarations`` still\nrun ``queries``. Queries result = deduplicated union across every\n``?``, sorted, ancestors preserved (\u00a77.2). In-document ``?`` inside\n``declarations`` = state-copy MUTATION (\u00a77a/\u00a77b), NOT a read.\n\n## Namespaces\nOptional ``namespace`` (``^[a-z0-9][a-z0-9_-]{0,63}$``). Omitted \u2192\n``default``. Isolated stores. Non-default may require operator\ncreation \u2014 check ``terse_info`` (``allow_namespace_create``). Reads\nnever auto-create \u2014 a queries-only call on a missing namespace errors.\n\n# TERSE \u2014 quick reference\n\n## Vibe\nAttrs atomic. Things = objects. Variables (``id: value``) only when\na machine reads them. No hierarchy for sport.\n\n```terse\n# Chars\n## Kell\n### Inventory(almost full)\nsteel sword(good condition; damage: +1)\nplate armor(creaky)\n```\n\n## Structure\n``# Top``, ``## Sub`` (# = depth). Path shortcut ``# A.B.C``.\nObjects: bare-name lines under a container, optional ``(attrs)``:\n``Kell(level: 5; class: fighter)``.\n\n## Attributes (``(...)``, ``;``-separated)\n- **Flag**: ``wounded`` \u2014 human descriptor.\n- **Identifier**: ``hp: 25`` \u2014 colon-space, machine-facing. Value\n  lexes as bool/int/float/date; else string. Quote to force:\n  ``count: \"5\"``. Bare ``:`` is literal: ``ratio(3:1)``.\n- **Dates**: ISO ``YYYY-MM-DD``/``YYYY-MM-DDTHH:MM[:SS]``,\n  or ``MM/DD/YYYY``.\n\n## References\n``@Path.Sub.key`` on object line or attr value; not in names/ID\nkeys. Absent \u2192 no state + TERSE043. WAS/REMOVED do NOT rewrite refs.\n\n## Directive tail ``[...]``\nOne per line, at absolute end. ``;``-split; first token = CAPS:\n``## Kell [WAS Old Kell]``; ``[WHERE (Its.a OR Its.b)]``.\n\n## Ordering is state\nNever sorted. ``[FIRST/LAST/BEFORE x/AFTER x]`` \u2014 anchor required\n(TERSE032); cycles TERSE033.\n\n## Queries (``?``)\n- ``?`` = whole; ``? Path`` = path + subtree. Wildcards ``*``;\n  ``[DEPTH n]`` (DEPTH+MOVED rejected).\n- Modifiers: WHERE/WHEN/CONTAINERS/REFERENCES/DEPTH/CONTAINS.\n  Decl-command: ``? Src.X [MOVED; BEFORE sum]``.\n- **CONTAINS \"text\"** \u2014 subtree grep; multiple = AND; own decl +\n  TEXT only.\n- **WHERE ``HAS name``** \u2014 attr-name existence; handle-normalized;\n  RHS text. Missing/mismatch edges silently false.\n\n## Mutations\n- REPLACEMENT (no prefixes): ``Kell(wounded; hp: 25)`` replaces all.\n- MODIFY (all prefixed): ``Kell(+wounded; -healthy)`` surgical.\n- Mixed = TERSE042, NO change. Fix: all/none/[MERGED].\n- Clear ``Kell()``; remove ``-name`` or ``[REMOVED]``; multi-word\n  ``+[very confident]``; rename ``[WAS Old]``.\n\n## Gotchas\n- After ``: `` typed lex wins; else string. Quote for control.\n- Attributes never span lines.\n- Names forbid ``( ) ; \" # @ . [ ]`` and ``: ``.\n- One tail per line. Empty ``[]`` = TERSE039, unknown = TERSE040.\n"
+  }
+}
+
+=== tools/list ===
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "result": {
+    "tools": [
+      {
+        "name": "terse_command",
+        "description": "One-call, two-channel surface for a TERSE store. Both channels are optional multiline strings; at least one must be supplied. 'declarations' carries mutations (apply); 'queries' carries one or more '?' expressions, one per line, '//' comments allowed. When both are present, declarations run first and queries ALWAYS run AFTER against the same store, so the read observes the just-applied changes. Commands never return results \u2014 the queries channel is the only read path in this call, and its output (the deduplicated union across every '?', spec \u00a77.2) is the returned content. Batch every mutation for a turn into one 'declarations' payload and attach the follow-up read as 'queries': one call does everything \u2014 NEVER split a write and its read-back into two calls. Optional 'namespace' picks the store (default: 'default'); a missing namespace is created on write when the operator has enabled that policy \u2014 a queries-only call against a missing namespace always errors regardless of policy. In-document '?' lines inside 'declarations' are the state-copy mutation idiom (spec \u00a77a/\u00a77b), NOT a read channel \u2014 use the 'queries' parameter for reads. If unsure of TERSE syntax, read the terse://spec/quickstart resource first (terse://spec/full for the complete guide).",
+        "inputSchema": {
+          "properties": {
+            "declarations": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Declarations"
+            },
+            "queries": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Queries"
+            },
+            "namespace": {
+              "default": "default",
+              "title": "Namespace",
+              "type": "string"
+            }
+          },
+          "title": "terse_commandArguments",
+          "type": "object"
+        }
+      },
+      {
+        "name": "terse_info",
+        "description": "Report the connected TERSE store's identity (label, description, allow_namespace_create policy) and the inventory of existing namespaces. Response body is TERSE text \u2014 not JSON \u2014 so this tool doubles as a conformance sample. Unset label/description are omitted (TERSE has no null). Optional 'namespace' narrows the listing to one entry; a probed namespace that does not yet exist appears as 'name(absent)'. If unsure of TERSE syntax, read the terse://spec/quickstart resource first (terse://spec/full for the complete guide).",
+        "inputSchema": {
+          "properties": {
+            "namespace": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Namespace"
+            }
+          },
+          "title": "terse_infoArguments",
+          "type": "object"
+        }
+      }
+    ]
+  }
+}
+
+=== terse_command (declarations) input ===
+'# Hello World(yes)'
+=== terse_command response ===
+{
+  "jsonrpc": "2.0",
+  "id": 3,
+  "result": {
+    "_meta": {
+      "terse": {
+        "output": "",
+        "errors": "",
+        "system": "",
+        "returncode": 0,
+        "declarations": {
+          "output": "",
+          "errors": "",
+          "system": "",
+          "returncode": 0
+        },
+        "queries": null
+      }
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": ""
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== terse_command (queries) input ===
+'?'
+=== terse_command response ===
+{
+  "jsonrpc": "2.0",
+  "id": 4,
+  "result": {
+    "_meta": {
+      "terse": {
+        "output": "# Hello World(yes)\n",
+        "errors": "",
+        "system": "",
+        "returncode": 0,
+        "declarations": null,
+        "queries": {
+          "output": "# Hello World(yes)\n",
+          "errors": "",
+          "system": "",
+          "returncode": 0
+        }
+      }
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "# Hello World(yes)\n"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== state file on disk ===
+# Hello World(yes)

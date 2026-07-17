@@ -1,0 +1,33 @@
+[project]
+name = "terse-browser"
+version = "0.3.0"
+description = "Chatlog-style TERSE browser — same terse_command(declarations, queries, namespace) surface as the AI."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "pydantic>=2.0",
+    "terse-py",
+    "terse-mcp",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "httpx>=0.27"]
+
+[project.scripts]
+terse-browser = "terse_browser.main:run"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["terse_browser*"]
+
+[tool.setuptools.package-data]
+terse_browser = ["static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

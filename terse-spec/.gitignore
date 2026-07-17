@@ -1,0 +1,19 @@
+# Editors / IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Built docs (if we ever generate HTML from markdown)
+_site/
+_build/
+
+# VS / C# (defensive)
+.vs/
+bin/
+obj/

@@ -1,0 +1,3 @@
+[mcp-stderr] Processing request of type ListToolsRequest
+[mcp-stderr] Processing request of type CallToolRequest
+[mcp-stderr] Processing request of type CallToolRequest

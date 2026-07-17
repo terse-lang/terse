@@ -1,0 +1,63 @@
+//The following terse is a static self-describing primer. Do not issue commands or queries against it.
+//Part 2: writing state. Additive — assumes the reader primer.
+
+# TERSE Writer Primer(v0.2.8)
+"""
+Declare the state you want; re-declaring is safe (idempotent). A bare
+mention of an existing name changes nothing — silence defers to what
+stands. Describe end states; never emit diffs.
+"""
+
+## Attribute modes(replace is the default; sign every attr to modify)
+mixed signed and bare is an error(TERSE042; whole list ignored; state stays safe)
+"""
+## Kell(wounded; hp: 25)           //REPLACE: this list becomes ALL attributes
+## Kell(+saved; -wounded)          //MODIFY: signed only; others untouched
+## Kell(rested; hp: 30) [MERGED]   //MERGE: add and update without signing
+## Kell()                          //CLEAR all attributes
+status(+[very confident]; -[under review])   //multi-word mutation: bracket the phrase
+"""
+
+## Directive tail("one [...] at absolute line end ';' splits segments"; CAPS keyword first)
+"""
+## New Team Name [WAS Old Team Name]   //rename; references to the old name dangle
+old map [REMOVED]                      //remove; shorthand: -old map
+## Notes [APPEND "seen again"]         //append to container text
+"""
+
+## Placement(order is state; assertions, idempotent — never "move up one")
+anchors must be siblings(unmentioned items never move)
+"""
+card 90417 [FIRST]
+step 9 [LAST]
+lint [AFTER fetch]
+typecheck [AFTER fetch]     //same anchor: lands as one block, in written order
+"""
+new items land after the line above(else append; a full file re-declares itself exactly)
+
+## Query in place(a ? line inside a declaration pulls matches under the enclosing container)
+"""
+# Kell.Equipment
+? Templates.Kit.*                        //copy children
+? Inventory.Sword [MOVED]                //move: source deleted after landing
+? Templates.Sword [AS Excalibur]         //copy renamed; single match only
+? Templates.Room [NEW]                   //overwrite: wipes destination first
+? Templates.Room [FILL]                  //only if missing: skips when name exists
+? Spells.* [WHERE Its.damage > 30; NEW]  //filter, then act
+"""
+
+## Style(the reader is intelligent; label only for machines)
+colon only when a machine will filter or compute(otherwise just say it)
+flags are atomic descriptors(5 or 6 words max)
+longer thoughts become strings or TEXT(long flags invite mistakes and drift)
+intrinsic permanent traits belong in the name(they never mutate)
+mirror existing shapes(query a sibling kind before declaring a new one; the state is the schema)
+"""
+//JSON-brained — labels everything, wastes tokens:
+Durell(class: "fighter"; status: "wounded"; weapon: "sword")
+//TERSific — same facts:
+Durell(fighter; wounded; carries sword)
+//Flag doing too much — convert prose to a string:
+gate(unreadable unless cleaned with the special solvent from the shed)
+gate(unreadable unless cleaned; "solvent in the shed cleans it")
+"""

@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "terse-mcp"
+version = "0.4.0"
+description = "MCP server, persistence, and session management for TERSE — built on top of terse-py"
+readme = "README.md"
+requires-python = ">=3.12"
+license = { file = "LICENSE" }
+authors = [{ name = "Lou Houlemarde", email = "lou.houlemarde@gmail.com" }]
+keywords = ["terse", "mcp", "model-context-protocol", "agent", "ai"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Libraries",
+]
+dependencies = [
+    "mcp",
+    "terse-py",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+test = ["pytest"]
+
+[project.scripts]
+terse-mcp = "terse_mcp.mcp_server:main"
+
+[project.urls]
+Homepage = "https://github.com/terse-lang/terse-mcp"
+Repository = "https://github.com/terse-lang/terse-mcp"
+Specification = "https://github.com/terse-lang/spec"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["terse_mcp*"]
+
+[tool.setuptools.package-data]
+terse_mcp = ["spec/*.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]

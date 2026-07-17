@@ -1,0 +1,89 @@
+# terse-mcp configuration — full example.
+#
+# This is the file terse-mcp reads at boot from the fixed trusted path
+# `<home_root>/config.toml`. The home root is `~/.terse/` by default
+# (or `$TERSE_HOME` if set). A config.toml sitting in cwd, a repo
+# checkout, or anywhere outside the home root is NEVER read.
+#
+# Rationale for the strict discovery path: the mapping table below can
+# point any wire-facing namespace at any file on disk. A cloned
+# repository must not be able to redirect a namespace or point a
+# readable namespace at an arbitrary file (which the queries channel
+# would then happily exfiltrate). Centralising trust in one
+# operator-owned file — `~/.ssh/config`-style — keeps that door shut.
+#
+# `terse-mcp init` writes the same file with every key commented out.
+# Edit and uncomment what you need. `terse-mcp map` edits just the
+# [namespaces] section atomically (with a timestamped backup).
+
+[terse_mcp]
+
+# Optional. Human-readable name for this store — surfaced to the AI
+# via FastMCP `instructions=` at connect time and via the `terse_info`
+# tool. Omit entirely to keep the AI-facing identity anonymous.
+label = "personal notes"
+
+# Optional. Longer description surfaced to the AI alongside `label`.
+# Free prose; use it to tell the model what this store is for.
+description = "Long-lived planning notes for my day-to-day."
+
+# Optional. Path to a `terse-py` executable if you don't want the
+# default `<this-python> -m terse_py.cli` invocation. Rarely needed —
+# `terse-py` is a declared dependency of `terse-mcp` and is guaranteed
+# importable in the same interpreter.
+#
+# On Windows you may need this when terse-mcp is launched from a GUI
+# host and the GUI's PATH does NOT include %USERPROFILE%\.local\bin:
+#   terse_executable = "C:\\Users\\YOU\\.local\\bin\\terse-py.exe"
+# On macOS/Linux pipx installs to ~/.local/bin/terse-py.
+# terse_executable = "terse-py"
+
+# Subprocess timeout (seconds) per tool call. Default 15. Must be
+# strictly greater than `lock_timeout_seconds` — a queued writer that
+# acquires the lock at the last moment still needs room to commit.
+timeout_seconds = 15
+
+# Seconds `terse-py apply -i` waits for the sidecar write lock before
+# giving up. Default 5.0. Raise under bursty multi-writer load (e.g.
+# several agents sharing one store through one terse-mcp instance).
+lock_timeout_seconds = 5.0
+
+# Whether an MCP session may create a new namespaced store implicitly
+# by writing to it. Default false — allocating a store is a resource-
+# allocation decision that belongs to the operator, not the wire.
+# Operators materialize stores with `terse-mcp init --namespace <ns>`
+# or by declaring a [namespaces] mapping below. A mapped namespace is
+# always writable (the operator consented by mapping it).
+#
+# Operator-only: cannot be set from the MCP wire. CLI overrides via
+# `--allow-namespace-create`.
+allow_namespace_create = false
+
+
+# Namespace mapping table.
+#
+# `token = "path/to/store.terse"` — points a wire-facing namespace at
+# any file on disk. Tokens must pass the same regex the wire enforces
+# (`^[a-z0-9][a-z0-9_-]{0,63}$`); startup fails loudly on a bad key.
+#
+# Relative paths anchor at this file's directory (the home root); use
+# absolute paths to keep stores elsewhere (project checkouts, external
+# drives, cloud-synced folders, whatever). Mapped stores are auto-
+# created on first WRITE regardless of `allow_namespace_create` — the
+# mapping itself is the operator's consent. Queries against a missing
+# mapped store still error; reads never allocate storage.
+#
+# `default` is mappable too; unmapped, it resolves to
+# `<home_root>/state.terse`. Unmapped non-default namespaces fall
+# back to `<home_root>/stores/<token>.terse`.
+#
+# Both spellings are accepted:
+#     [terse_mcp.namespaces]         # nested under [terse_mcp]
+#     [namespaces]                    # file-scope (what `terse-mcp map`
+#                                     # writes by convention)
+
+[namespaces]
+# default = "state.terse"
+# project-a = "stores/project-a.terse"
+# repo-notes = "/home/me/code/project-a/.notes.terse"
+# scratch = "/tmp/scratch.terse"

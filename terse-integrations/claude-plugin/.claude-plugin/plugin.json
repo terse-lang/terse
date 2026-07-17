@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "terse",
+  "displayName": "TERSE",
+  "version": "0.1.0",
+  "description": "Durable, structured state for Claude Code sessions and agents — bundles the terse-mcp server and a skill that teaches Claude when and how to use it.",
+  "author": {
+    "name": "Lou Houlemarde",
+    "email": "lou.houlemarde@gmail.com"
+  },
+  "homepage": "https://github.com/terse-lang/terse",
+  "repository": "https://github.com/terse-lang/terse",
+  "license": "Apache-2.0",
+  "keywords": [
+    "terse",
+    "state",
+    "memory",
+    "persistence",
+    "mcp",
+    "agent"
+  ]
+}
