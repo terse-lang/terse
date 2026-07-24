@@ -1,0 +1,34 @@
+# Schema(v: 0.1)
+"""
+The state is the schema. Every node kind, required attribute set, status
+vocabulary, and log-entry shape lives here as queryable TERSE — an agent
+that connects cold can ? [DEPTH 3] this container and start writing.
+
+Karpathy's llm-wiki uses a separate schema.md prompt file. Ours lives in
+the store itself, so schema drift and node drift converge into one lint
+signal instead of two.
+"""
+## Kinds
+### Raw(required: "sha256, size bytes, registered, kind"; layer: provenance)
+"An immutable source. Registered by the CLI, never edited by the agent."
+### Entity(required: "born"; layer: wiki)
+"A thing the brain knows about — a person, place, tool, project."
+### Concept(required: "born"; layer: wiki)
+"An idea. Should link at least one source via a @Raw reference."
+### Claim(required: "source, confidence, born"; layer: wiki)
+"A factual assertion. source is @Raw.<name>. confidence is 0..1."
+### Synthesis(required: "born, question"; layer: wiki)
+"An answer built from Claims. Filed here so future queries compound."
+### LogEntry(required: "when, op"; layer: log)
+"One event. op is one of: ingest, query, lint, note, fix."
+## Status
+"Flags that decorate any Wiki node when its truth state is not simple."
+### disputed(meaning: "another claim contradicts this one")
+### superseded(meaning: "value points at @<replacement>")
+### stale(meaning: "known outdated but retained for history")
+## Log Shape
+### entry(shape: "when: <date>; op: <op>; ref: @<path>; note: <text>")
+"""
+LogEntry containers use dated display names (YYYY-MM-DD or ISO datetime).
+Sibling order under # Log is state — new entries land with [LAST].
+"""

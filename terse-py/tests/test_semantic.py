@@ -33,18 +33,18 @@ class TestNormalization:
     def test_spaces_to_underscores(self):
         assert normalize_name("New York") == "New_York"
 
-    def test_hyphens_dropped(self):
-        assert normalize_name("high-quality item") == "highquality_item"
+    def test_hyphens_to_underscores(self):
+        assert normalize_name("high-quality item") == "high_quality_item"
 
     def test_apostrophes_removed(self):
         assert normalize_name("O'Brien") == "OBrien"
 
     def test_combined(self):
-        assert normalize_name("Jean-Paul's notes") == "JeanPauls_notes"
+        assert normalize_name("Jean-Paul's notes") == "Jean_Pauls_notes"
 
     def test_hyphen_basic(self):
-        assert normalize_name("Stop-sign") == "Stopsign"
-        assert normalize_name("X-Y-Z") == "XYZ"
+        assert normalize_name("Stop-sign") == "Stop_sign"
+        assert normalize_name("X-Y-Z") == "X_Y_Z"
 
     def test_digit_prefix(self):
         assert normalize_name("2024 Trial Results") == "_2024_Trial_Results"
@@ -76,11 +76,11 @@ class TestNormalizationUAX31:
         cafe_decomposed = "Cafe" + "́"
         assert normalize_name(cafe_decomposed) == "Café"
 
-        # Hiragana sushi + hyphen + Latin "shi" (hyphen dropped)
-        assert normalize_name("すし-shi") == "すしshi"
+        # Hiragana sushi + hyphen + Latin "shi" (hyphen → underscore)
+        assert normalize_name("すし-shi") == "すし_shi"
 
-        # Greek letters with hyphens (hyphens dropped)
-        assert normalize_name("αβ-γδ") == "αβγδ"
+        # Greek letters with hyphens (hyphens → underscores)
+        assert normalize_name("αβ-γδ") == "αβ_γδ"
 
         # NFKC equivalence: precomposed and decomposed forms produce the same handle
         precomposed = "Café"
@@ -93,8 +93,8 @@ class TestNormalizationUAX31:
     def test_normalize_space_to_underscore(self):
         assert normalize_name("Player 1") == "Player_1"
 
-    def test_normalize_hyphen_dropped(self):
-        assert normalize_name("foo-bar") == "foobar"
+    def test_normalize_hyphen_to_underscore(self):
+        assert normalize_name("foo-bar") == "foo_bar"
 
     def test_normalize_strips_special_chars(self):
         assert normalize_name("foo*bar!") == "foobar"

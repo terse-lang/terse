@@ -89,6 +89,7 @@ class TerseMcpConfig:
     state_file: Path = field(default_factory=Path)
     log_file: Path = field(default_factory=Path)
     namespace_map: dict[str, Path] = field(default_factory=dict)
+    primer_map: dict[str, str] = field(default_factory=dict)
     timeout_seconds: int = 15
     lock_timeout_seconds: float = 5.0
     label: str | None = None
@@ -109,6 +110,13 @@ _DEFAULT_STATE_FILENAME = "state.terse"
 _DEFAULT_LOG_FILENAME = "mcp.log"
 _CONFIG_FILENAME = "config.toml"
 _STORES_SUBDIR = "stores"
+
+# Upper bound on the length of any single ``[primer]`` addendum, in
+# characters. The primer as a whole is budgeted at ~3500 chars (see
+# tests/test_primer.py); this cap keeps a single mapped namespace from
+# swallowing the whole envelope while still leaving room for a full
+# run-this-first paragraph.
+_PRIMER_MAX_CHARS = 1000
 
 
 class ConfigError(ValueError):
@@ -195,13 +203,13 @@ def _resolve_mapped_path(home_root: Path, raw_value: str) -> Path:
 def _load_raw_toml(path: Path) -> dict:
     """Load ``path`` and return the merged ``[terse_mcp]`` view.
 
-    The ``[namespaces]`` mapping table may live either nested inside
-    ``[terse_mcp]`` (``[terse_mcp.namespaces]``) or at file scope
-    (``[namespaces]``); this loader accepts both. Nested wins on
-    collision so an explicit operator write is never clobbered by a
-    stray top-level table. The ``terse-mcp map`` splice writes the
-    top-level form by convention (see
-    :func:`write_namespace_mapping_to_toml`).
+    The ``[namespaces]`` and ``[primer]`` tables may live either nested
+    inside ``[terse_mcp]`` (``[terse_mcp.namespaces]`` /
+    ``[terse_mcp.primer]``) or at file scope (``[namespaces]`` /
+    ``[primer]``); this loader accepts both. Nested wins on collision
+    so an explicit operator write is never clobbered by a stray
+    top-level table. The ``terse-mcp map`` / ``terse-mcp primer``
+    splices write the top-level form by convention.
     """
     with open(path, "rb") as f:
         data = tomllib.load(f)
@@ -209,6 +217,9 @@ def _load_raw_toml(path: Path) -> dict:
     top_ns = data.get("namespaces")
     if isinstance(top_ns, dict) and "namespaces" not in tm:
         tm["namespaces"] = dict(top_ns)
+    top_primer = data.get("primer")
+    if isinstance(top_primer, dict) and "primer" not in tm:
+        tm["primer"] = dict(top_primer)
     return tm
 
 
@@ -241,6 +252,51 @@ def _validate_and_resolve_namespace_map(
                 f"{token!r} must be a non-empty string path."
             )
         resolved[token] = _resolve_mapped_path(home_root, value)
+    return resolved
+
+
+def _validate_primer_map(raw_map: dict) -> dict[str, str]:
+    """Validate every token/value in the ``[terse_mcp.primer]`` table.
+
+    Returns a fresh ``{token: addendum_text}`` dict. Rejects invalid
+    tokens with the same regex as ``[namespaces]``, rejects non-string
+    or empty bodies, and enforces the per-addendum char cap. The
+    operator sees a loud startup error before any wire traffic can
+    carry a broken primer stanza.
+
+    Empty / whitespace-only bodies are treated as ``ConfigError`` on
+    purpose — an empty addendum is a config bug (the operator meant to
+    write text and didn't), not a valid "silently suppress" flag. To
+    remove an addendum, delete the key with ``terse-mcp primer
+    --remove <ns>``.
+    """
+    if not isinstance(raw_map, dict):
+        raise ConfigError(
+            "terse-mcp configuration error: [terse_mcp.primer] must be "
+            f"a table, got {type(raw_map).__name__}."
+        )
+    resolved: dict[str, str] = {}
+    for token, value in raw_map.items():
+        if not isinstance(token, str) or not NAMESPACE_RE.match(token):
+            raise ConfigError(
+                "terse-mcp configuration error: invalid namespace token "
+                f"{token!r} in [terse_mcp.primer]. Tokens must match "
+                r"^[a-z0-9][a-z0-9_-]{0,63}$ (lowercase letters, digits, "
+                "hyphens, underscores; first char alphanumeric; 1-64 chars)."
+            )
+        if not isinstance(value, str) or not value.strip():
+            raise ConfigError(
+                "terse-mcp configuration error: primer addendum for "
+                f"namespace {token!r} must be a non-empty string."
+            )
+        if len(value) > _PRIMER_MAX_CHARS:
+            raise ConfigError(
+                "terse-mcp configuration error: primer addendum for "
+                f"namespace {token!r} is {len(value)} characters, "
+                f"which exceeds the per-addendum cap of "
+                f"{_PRIMER_MAX_CHARS}. Trim the text before boot."
+            )
+        resolved[token] = value
     return resolved
 
 
@@ -311,6 +367,8 @@ def load_config(args) -> TerseMcpConfig:
 
     raw_map = raw.get("namespaces", {}) or {}
     namespace_map = _validate_and_resolve_namespace_map(home_root, raw_map)
+    raw_primer = raw.get("primer", {}) or {}
+    primer_map = _validate_primer_map(raw_primer)
 
     terse_exe_input = (
         getattr(args, "terse_exe", None) or raw.get("terse_executable")
@@ -365,6 +423,7 @@ def load_config(args) -> TerseMcpConfig:
         state_file=state_file,
         log_file=log_file,
         namespace_map=namespace_map,
+        primer_map=primer_map,
         timeout_seconds=timeout,
         lock_timeout_seconds=float(lock_timeout),
         label=label,
@@ -447,6 +506,25 @@ _CONFIG_TEMPLATE = """\
 # default = "state.terse"
 # project-a = "stores/project-a.terse"
 # scratch = "/tmp/scratch.terse"
+
+# Primer addenda.
+#
+# `token = "..."` — append a short paragraph to the FastMCP
+# `instructions=` handshake for the given namespace, right after the
+# label/description identity block. The AI reads this at session start
+# and learns that a purpose-shaped store exists under that namespace.
+#
+# The token must match the same regex as [namespaces]. The addendum
+# body is capped at 1000 characters. An addendum is emitted ONLY when
+# the namespace resolves to an existing store on disk — a stanza for a
+# namespace that has never been created is silently skipped (the
+# operator may add the store later without editing config).
+#
+# Manage this table with `terse-mcp primer <ns> <text>` /
+# `terse-mcp primer --remove <ns>` / `terse-mcp primer --list`.
+#
+# [primer]
+# memory = "Durable user memory lives in TERSE namespace `memory`. RUN THIS FIRST once per session before assuming anything about the user: terse_command(namespace: \"memory\", queries: \"? Hot buttons\\n? Policy\\n? Profile [DEPTH 2]\\n? [DEPTH 2; CONTAINERS]\")."
 """
 
 
@@ -463,24 +541,30 @@ _CONFIG_TEMPLATE = """\
 
 _SECTION_HEADER_RE = re.compile(r"^\s*\[([A-Za-z0-9_.\-]+)\s*\]\s*(#.*)?$")
 _NAMESPACES_HEADER_TEXT = "[namespaces]"
+_PRIMER_HEADER_TEXT = "[primer]"
 
 
-def _split_namespaces_section(
-    text: str,
+def _split_section(
+    text: str, section_name: str,
 ) -> tuple[list[str], list[str], list[str]]:
     """Split TOML source into (before, in-section, after) line lists.
 
-    "in-section" is every line from ``[namespaces]`` (inclusive) up to
-    (but not including) the next top-level ``[section]`` header, or the
-    end of file. The header line itself lives in ``in-section`` so a
-    rewrite can regenerate it. When ``[namespaces]`` is absent, the
-    middle list is empty.
+    "in-section" is every line from ``[<section_name>]`` (inclusive) up
+    to (but not including) the next top-level ``[section]`` header, or
+    the end of file. The header line itself lives in ``in-section`` so
+    a rewrite can regenerate it. When the target section is absent,
+    the middle list is empty.
+
+    Section name matching is case-insensitive (TOML is not, but
+    tolerating a stray ``[Namespaces]`` on the operator side is nicer
+    than punishing a typo with a silent no-op).
     """
     lines = text.splitlines(keepends=True)
+    target = section_name.lower()
     start: int | None = None
     for i, line in enumerate(lines):
         m = _SECTION_HEADER_RE.match(line.rstrip("\n"))
-        if m and m.group(1).lower() == "namespaces":
+        if m and m.group(1).lower() == target:
             start = i
             break
     if start is None:
@@ -495,6 +579,30 @@ def _split_namespaces_section(
     return lines[:start], lines[start:end], lines[end:]
 
 
+def _split_namespaces_section(
+    text: str,
+) -> tuple[list[str], list[str], list[str]]:
+    """Back-compat wrapper: split ``[namespaces]`` specifically."""
+    return _split_section(text, "namespaces")
+
+
+def _toml_basic_string(value: str) -> str:
+    """Escape a string for embedding in a TOML basic-string literal.
+
+    Handles the four escapes we care about for round-tripping operator
+    input: backslash (Windows paths), double-quote, newline, and
+    carriage return. Anything else lands verbatim — TOML basic strings
+    accept most printable characters as-is.
+    """
+    return (
+        value
+        .replace("\\", "\\\\")
+        .replace('"', '\\"')
+        .replace("\n", "\\n")
+        .replace("\r", "\\r")
+    )
+
+
 def _render_namespaces_block(mapping: dict[str, str]) -> list[str]:
     """Render an ordered ``[namespaces]`` block as a list of lines.
 
@@ -507,12 +615,26 @@ def _render_namespaces_block(mapping: dict[str, str]) -> list[str]:
         return []
     out = [f"{_NAMESPACES_HEADER_TEXT}\n"]
     for token in sorted(mapping):
-        value = mapping[token]
-        # Escape backslashes + double quotes for TOML basic-string
-        # syntax. That covers Windows paths (``C:\\Users\\...``) and any
-        # value that legitimately contains ``"``.
-        escaped = value.replace("\\", "\\\\").replace('"', '\\"')
-        out.append(f'{token} = "{escaped}"\n')
+        out.append(f'{token} = "{_toml_basic_string(mapping[token])}"\n')
+    out.append("\n")
+    return out
+
+
+def _render_primer_block(mapping: dict[str, str]) -> list[str]:
+    """Render an ordered ``[primer]`` block as a list of lines.
+
+    Empty mapping → empty list (splice erases the section entirely).
+    Non-empty mapping emits ``[primer]\n`` followed by one sorted
+    ``token = "value"\n`` per entry (multi-line values are escaped into
+    a basic string via ``\\n``, so operators can edit the resulting
+    file with any TOML-aware tool without hitting triple-quote-vs-
+    basic-string confusion). Trailing blank line for readability.
+    """
+    if not mapping:
+        return []
+    out = [f"{_PRIMER_HEADER_TEXT}\n"]
+    for token in sorted(mapping):
+        out.append(f'{token} = "{_toml_basic_string(mapping[token])}"\n')
     out.append("\n")
     return out
 
@@ -531,6 +653,58 @@ def read_namespace_mapping_from_toml(path: Path) -> dict[str, str]:
     if not isinstance(m, dict):
         return {}
     return {str(k): str(v) for k, v in m.items()}
+
+
+def read_primer_map_from_toml(path: Path) -> dict[str, str]:
+    """Read the raw string values under ``[terse_mcp.primer]``.
+
+    Returns a shallow copy of the section (no length / regex checks
+    here — callers that need those use :func:`_validate_primer_map`).
+    Missing file / missing table → empty dict.
+    """
+    if not path.exists():
+        return {}
+    raw = _load_raw_toml(path)
+    m = raw.get("primer", {}) or {}
+    if not isinstance(m, dict):
+        return {}
+    return {str(k): str(v) for k, v in m.items()}
+
+
+def write_primer_map_to_toml(
+    path: Path, mapping: dict[str, str],
+) -> None:
+    """Atomically rewrite ``path`` with a new ``[primer]`` section.
+
+    Mirrors :func:`write_namespace_mapping_to_toml`: preserves every
+    byte outside the ``[primer]`` section (comments, other tables,
+    blank lines), backs the file up before the replace, creates the
+    file from the shipping template if it doesn't yet exist. An empty
+    mapping erases the section entirely.
+    """
+    import datetime as _dt
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.exists():
+        text = path.read_text(encoding="utf-8")
+        before, _in_section, after = _split_section(text, "primer")
+        ts = _dt.datetime.now(_dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        bak = path.with_name(f"{path.name}.bak-{ts}")
+        bak.write_bytes(path.read_bytes())
+    else:
+        text = _CONFIG_TEMPLATE
+        before, _in_section, after = _split_section(text, "primer")
+
+    new_section = _render_primer_block(mapping)
+    if before and not before[-1].endswith("\n"):
+        before[-1] = before[-1] + "\n"
+
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    tmp.write_text(
+        "".join(before) + "".join(new_section) + "".join(after),
+        encoding="utf-8",
+    )
+    os.replace(tmp, path)
 
 
 def write_namespace_mapping_to_toml(

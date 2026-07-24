@@ -1,4 +1,4 @@
-# TERSE 0.2.8 State Language Specification
+# TERSE 0.3.0 State Language Specification
 
 > **Reading note.** For operators and agents, use **[TERSE.md](TERSE.md)** —
 > a written-form guide with terse-ific examples. This document is the
@@ -507,9 +507,10 @@ apostrophes, underscores, and most punctuation (`!`, `?`, `$`, `%`, `&`,
 `*`, `,`, etc.). The internal handle is derived as follows:
 
 - Spaces become underscores: `dragon name` → handle `dragon_name`
-- Hyphens, apostrophes, and other non-identifier punctuation are
-  dropped: `O'Brien's farm` → handle `OBriens_farm`; `Stop-sign` →
-  handle `Stopsign`
+- Hyphens become underscores: `Stop-sign` → handle `Stop_sign`;
+  `high-quality item` → handle `high_quality_item`
+- Apostrophes and other non-identifier punctuation are dropped:
+  `O'Brien's farm` → handle `OBriens_farm`
 - Names starting with a digit get an underscore prefix: `42 ways` →
   handle `_42_ways`
 
@@ -604,7 +605,7 @@ For programmatic access (host-language property access, predicate queries, etc.)
 **Applied to containers, objects, and identifiers** (left of `:` in attributes):
 
 1. **Spaces** → underscore (`_`)
-2. **Hyphens** → dropped
+2. **Hyphens** → underscore (`_`)
 3. **Apostrophes** → dropped
 4. **Other non-identifier punctuation** → dropped
 5. **Starts with digit or other non-letter** → prefix with underscore (`_`)
@@ -616,10 +617,10 @@ Display Name              →  Machine Identifier
 ─────────────────────────────────────────────────
 "New York"                →  New_York
 "O'Brien"                 →  OBrien
-"high-quality item"       →  highquality_item
+"high-quality item"       →  high_quality_item
 "Don't enter"             →  Dont_enter
-"Jean-Paul's notes"       →  JeanPauls_notes
-"Stop-sign"               →  Stopsign
+"Jean-Paul's notes"       →  Jean_Pauls_notes
+"Stop-sign"               →  Stop_sign
 "Trial 2024 Results"      →  Trial_2024_Results
 "2024 Trial Results"      →  _2024_Trial_Results
 "00_first"                →  _00_first

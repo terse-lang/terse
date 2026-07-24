@@ -1,4 +1,4 @@
-# TERSE 0.2.8 — Semantic Rules
+# TERSE 0.3.0 — Semantic Rules
 
 > Post-parse validation and transformation rules applied to the AST.
 > These rules operate after parsing (see `04-parser-states.md`) and
@@ -139,13 +139,17 @@ function normalize(displayName: string): string {
     //         Then replace spaces with underscores.
     result = result.replace(/ /g, '_')
 
-    // Step 2: Drop every character not in (XID_Continue ∪ '_').
-    //         This drops hyphens, apostrophes, and other non-XID
-    //         punctuation; underscores and identifier-continue
-    //         characters survive.
+    // Step 2: Replace hyphen-minus with underscore. Hyphens are display
+    //         sugar; the handle preserves the word-break they mark
+    //         instead of eliding it. `Stop-sign` → `Stop_sign`.
+    result = result.replace(/-/g, '_')
+
+    // Step 3: Drop every character not in (XID_Continue ∪ '_').
+    //         This drops apostrophes and other non-XID punctuation;
+    //         underscores and identifier-continue characters survive.
     result = result.replace(/[^A-Za-z0-9_\p{XID_Continue}]/gu, '')
 
-    // Step 3: Prefix with underscore if starts with digit
+    // Step 4: Prefix with underscore if starts with digit
     if (/^[0-9]/.test(result)) {
         result = '_' + result
     }
@@ -160,10 +164,10 @@ function normalize(displayName: string): string {
 |-------------|-----------|--------------|
 | `New York` | `New_York` | spaces → `_` |
 | `O'Brien` | `OBrien` | apostrophe dropped |
-| `high-quality item` | `highquality_item` | hyphen dropped, space → `_` |
+| `high-quality item` | `high_quality_item` | hyphen → `_`, space → `_` |
 | `Don't enter` | `Dont_enter` | apostrophe dropped, space → `_` |
-| `Jean-Paul's notes` | `JeanPauls_notes` | hyphen dropped, apostrophe dropped, space → `_` |
-| `Stop-sign` | `Stopsign` | hyphen dropped |
+| `Jean-Paul's notes` | `Jean_Pauls_notes` | hyphen → `_`, apostrophe dropped, space → `_` |
+| `Stop-sign` | `Stop_sign` | hyphen → `_` |
 | `Trial 2024 Results` | `Trial_2024_Results` | spaces → `_` |
 | `2024 Trial Results` | `_2024_Trial_Results` | digit prefix → `_` prefix |
 | `step_00_first` | `step_00_first` | no change needed |
@@ -231,8 +235,8 @@ authored names into one node.
 # Big Resort
 # Big_Resort              // ERROR TERSE031: 'Big_Resort' collides with 'Big Resort' (handle: Big_Resort)
 
-# Stop-sign
-# Stopsign                // ERROR TERSE031: 'Stopsign' collides with 'Stop-sign' (handle: Stopsign)
+# Stop sign
+# Stop-sign               // ERROR TERSE031: 'Stop-sign' collides with 'Stop sign' (handle: Stop_sign)
 ```
 
 **Rationale:** Same-display merges are intentional (re-opening a container).

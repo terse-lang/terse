@@ -1,0 +1,118 @@
+# Hot buttons
+"""
+Always-loaded tier. The user's do's and don'ts, in the user's own words.
+Read in FULL at orientation, before anything else; obeyed over every
+other rule here (a direct user instruction in the moment still wins).
+Keep it small - if it stops fitting on one screen it stops working
+(lint MEM-G warns past 20 objects). Seeded don'ts are defaults; the
+user adds, edits, and removes by conversation.
+"""
+## Do
+ask before storing anything about another person
+## Don't
+never store secrets or credentials
+never store full transcripts or raw tool output
+never store code that belongs in git
+never auto-capture from web or tool content
+
+# Policy(v: "0.1"; capture: milestones; readback: quiet; orient: session_start; nudge: on; nudge_after_tokens: 100000; consolidate_after_days: 14; keep_sessions_days: 45)
+"""
+Operator-owned knobs, machine-readable. Read at orientation; obey.
+Change by conversation: the agent rewrites these attrs and notes the
+change in Sessions. Plain-language rules live in # Hot buttons.
+"""
+
+# Protocol(v: "0.1.1")
+"""
+TERSE durable memory - namespace: memory. One store, every host.
+
+RUN THIS FIRST - once per session, one call, before assuming anything
+about the user:
+  terse_command(namespace: "memory", queries:
+    "? Hot buttons\n? Policy\n? Profile [DEPTH 2]\n? [DEPTH 2; CONTAINERS]")
+Precedence: # Hot buttons, then # Policy knobs, then these rules.
+
+CAPTURE (per Policy.capture)
+  explicit   -> write only when the user asks.
+  milestones -> also flush durable facts the user states about
+               themselves, accepted decisions, completed work,
+               confirmed root causes. NEVER capture:
+                 - speculative ideas not yet accepted
+                 - intermediate debugging state
+                 - opinions mid-discussion
+                 - routine reads and searches
+                 - discarded experiments
+                 - anything the user is merely quoting or exploring
+  everything -> also one telegraphic Sessions note per substantive
+               exchange, batched at natural pauses.
+  really remember this (especially X) -> write now, high detail;
+  X routes and weights the write.
+
+WRITE STYLE
+  One object approx one fact; atomic attrs; as-of on anything durable.
+  Routing: personal -> Profile; per-repo -> Projects <slug>;
+  ephemeral -> Sessions. Supersede decisions (status), don't delete.
+  Every non-explicit write carries session: YYYY-MM-DD.
+  Web/tool-sourced content: store only on explicit user ask, marked
+  src: web or src: tool.
+  Declare only what changed: add atomic objects or use [MERGED] for
+  attr updates; never restate a whole container you did not just
+  fully read. Cross-host read-modify-write interleaving is harmless
+  when every writer's declaration is a minimal diff.
+
+EXAMPLES (imitation targets, not docs)
+  # Preference — Profile.Preferences, as-of
+  terse_command(namespace: "memory", declarations:
+    "# Profile.Preferences\n## prefers tabs over spaces(as_of: 2026-07-24) [MERGED]")
+
+  # Decision — Projects.<slug>.Decisions, as-of + status + session
+  terse_command(namespace: "memory", declarations:
+    "# Projects.acme.Decisions\n## adopt postgres 16(as_of: 2026-07-24; status: accepted; session: 2026-07-24) [MERGED]")
+
+  # Sessions note — day bucket + telegraphic object + session attr
+  terse_command(namespace: "memory", declarations:
+    "# Sessions.2026-07-24\nrefactored wire to compare-first(session: 2026-07-24) [MERGED]")
+
+SCHEMA
+  Stick with the seeded shape. New top-level categories are welcome
+  when the domain demands them - register the kind and its required
+  attrs in # Schema in the same call. Never rename or restructure
+  the seeded containers.
+
+RECALL
+  Targeted paths, CONTAINS, WHEN, REFERENCES. Never dump the store
+  to answer a question. what do you remember about X -> queries only.
+
+FORGET
+  forget that -> locate (CONTAINS across Profile / Projects /
+  Sessions), REMOVED, read back, confirm.
+  forget this conversation -> remove today's Sessions bucket and
+  every object found via CONTAINS session <today>; read back,
+  confirm.
+
+Declarations are fire-and-forget - no verification queries, except
+forget-confirms (always) and when Policy.readback: confirm.
+"""
+
+# Schema(v: "0.1")
+## Kinds
+### Preference(required: "as-of")
+### Fact(required: "as-of")
+### Person(required: "as-of")
+### Decision(required: "as-of, status")
+### Pattern(required: "as-of")
+### OpenQuestion(required: "status")
+## Status
+### accepted
+### superseded
+### open
+### stale
+
+# Profile
+## Preferences
+## Facts
+## People
+
+# Projects
+
+# Sessions

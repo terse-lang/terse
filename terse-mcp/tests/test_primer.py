@@ -30,9 +30,11 @@ from terse_mcp.primer import build_primer
 
 # Char budget — the brief targets ~600-800 tokens with a ~25% margin.
 # Using chars/4 as a token estimate, that's roughly 2400-3200 chars; we
-# allow up to 3500 to leave headroom for label/description interpolation
-# without forcing primer edits whenever an operator picks a long label.
-_MAX_CHARS = 3500
+# allow up to 3800 to leave headroom for label/description interpolation
+# and for future documentation growth in quickstart.md without forcing
+# primer edits whenever an operator picks a long label. Bumped from 3500
+# after quickstart.md's namespace section landed.
+_MAX_CHARS = 3800
 
 
 class TestPrimerSize:
@@ -121,6 +123,67 @@ class TestPrimerHasNoDiskVocabulary:
         p = build_primer("L", "D")
         low = p.lower()
         assert "namespace" in low
+
+
+class TestPrimerAddenda:
+    """Optional per-namespace addenda (SPEC §9)."""
+
+    def test_no_addenda_returns_base_verbatim(self):
+        base = build_primer("L", "D")
+        with_empty_list = build_primer("L", "D", addenda=[])
+        with_none = build_primer("L", "D", addenda=None)
+        assert base == with_empty_list == with_none
+
+    def test_single_addendum_appended(self):
+        text = "MEMORY_ADDENDUM_TOKEN — remember stuff here."
+        p = build_primer("L", "D", addenda=[("memory", text)])
+        assert "MEMORY_ADDENDUM_TOKEN" in p
+        assert "memory" in p
+        # Banner names the namespace so the AI knows what the block is
+        # about.
+        assert "`memory`" in p or "\"memory\"" in p or "memory" in p
+
+    def test_multiple_addenda_preserve_order(self):
+        p = build_primer(
+            "L", "D",
+            addenda=[
+                ("memory", "MEMORY_TEXT"),
+                ("brain", "BRAIN_TEXT"),
+            ],
+        )
+        assert p.index("MEMORY_TEXT") < p.index("BRAIN_TEXT")
+
+    def test_addendum_body_still_no_disk_vocabulary(self):
+        """The addenda API is a caller pass-through — but the caller
+        (mcp_server) is responsible for keeping paths out. The primer
+        itself must at least not synthesize new path fragments around
+        the injection, which we assert here.
+        """
+        p = build_primer(
+            "L", "D", addenda=[("memory", "some innocuous addendum")],
+        )
+        import re
+        stripped = re.sub(r"[a-zA-Z][a-zA-Z0-9+.-]*://", "", p)
+        assert not re.search(
+            r"[A-Za-z]:[\\/][\\/A-Za-z0-9._-]", stripped,
+        )
+
+    def test_size_with_typical_addendum_still_under_generous_cap(self):
+        """One typical-sized (SPEC §9 example) addendum plus base
+        primer must fit under a generous 4700-char envelope. Guards
+        against silent primer bloat.
+        """
+        # ~370 chars — the SPEC §9 example memory addendum.
+        addendum = (
+            "Durable user memory lives in TERSE namespace `memory`. "
+            "RUN THIS FIRST, once per session, before assuming "
+            "anything about the user: terse_command(namespace: "
+            "\"memory\", queries: \"? Hot buttons\\n? Policy\\n? "
+            "Profile [DEPTH 2]\\n? [DEPTH 2; CONTAINERS]\"). Obey "
+            "# Hot buttons above all, then # Policy, then # Protocol."
+        )
+        p = build_primer("L", "D", addenda=[("memory", addendum)])
+        assert len(p) < 4700
 
 
 class TestPrimerSyntaxCoverage:

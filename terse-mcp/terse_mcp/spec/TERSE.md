@@ -123,10 +123,12 @@ punctuation (`! ? $ % & * ,` …).
 Handles (for programs / WHERE) are derived, never stored over the display:
 
 - spaces → `_`
-- hyphens, apostrophes, other non-identifier punctuation → dropped
+- hyphens → `_`
+- apostrophes, other non-identifier punctuation → dropped
 - leading digit → `_` prefix
 
-`New York` → `New_York`. `O'Brien` → `OBrien`. Display always wins on render.
+`New York` → `New_York`. `Stop-sign` → `Stop_sign`. `O'Brien` → `OBrien`.
+Display always wins on render.
 
 Siblings whose displays differ but normalize to the same handle are rejected
 (handle collision).

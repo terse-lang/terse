@@ -1,6 +1,6 @@
 # TERSE Language Specification
 
-**TERSE 0.2.8** — a hierarchical state language for humans and AI
+**TERSE 0.3.0** — a hierarchical state language for humans and AI
 agents: structured enough to query and mutate by name, sparse enough
 to keep in context.
 
@@ -60,7 +60,7 @@ If you're building a new implementation, the AST node contract in document 03 is
 
 ## Status
 
-TERSE 0.2.8 is a pre-1.0 draft. The surface is stable enough for
+TERSE 0.3.0 is a pre-1.0 draft. The surface is stable enough for
 tooling to build against; the version numbering will move to 1.0 when
 the language is declared frozen.
 

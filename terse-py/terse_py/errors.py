@@ -86,8 +86,8 @@ TERSE030 = "TERSE030"  # error: unescaped '"' outside a legal start-of-
 TERSE031 = "TERSE031"  # error: two siblings (containers or objects)
                        # share the same normalized handle but have
                        # different display names. The first wrote
-                       # `Stop-sign`; a later sibling wrote `Stopsign`,
-                       # both mapping to `Stopsign`. Same-display
+                       # `Stop sign`; a later sibling wrote `Stop-sign`,
+                       # both mapping to `Stop_sign`. Same-display
                        # re-declarations still merge — only differing
                        # displays-into-one-handle are rejected.
 

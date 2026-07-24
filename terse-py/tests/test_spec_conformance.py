@@ -450,8 +450,8 @@ class TestSpec01_Section8_IdentifierChars:
     def test_step3_space_replaced_with_underscore(self):
         assert normalize_name("New York") == "New_York"
 
-    def test_step4_hyphen_dropped(self):
-        assert normalize_name("high-quality") == "highquality"
+    def test_step4_hyphen_to_underscore(self):
+        assert normalize_name("high-quality") == "high_quality"
 
     def test_step5_strip_apostrophes(self):
         assert normalize_name("O'Brien") == "OBrien"
@@ -1769,9 +1769,10 @@ class TestSpec05_Section1_NameNormalization:
         [
             ("New York", "New_York"),
             ("O'Brien", "OBrien"),
-            ("high-quality item", "highquality_item"),
+            ("high-quality item", "high_quality_item"),
             ("Don't enter", "Dont_enter"),
-            ("Jean-Paul's notes", "JeanPauls_notes"),
+            ("Jean-Paul's notes", "Jean_Pauls_notes"),
+            ("Stop-sign", "Stop_sign"),
             ("Trial 2024 Results", "Trial_2024_Results"),
             ("2024 Trial Results", "_2024_Trial_Results"),
             ("step_00_first", "step_00_first"),
@@ -2047,5 +2048,5 @@ class TestSpec05_Section10_ValidationSummary:
         # (spec 05 §2a Resolution); differing-display / same-handle is
         # TERSE031. Verify the collision phase runs by triggering the
         # TERSE031 path with two displays that normalize to one handle.
-        diags = validate("# C\nStopsign\nStop-sign")
+        diags = validate("# C\nStop sign\nStop-sign")
         assert any(d.code == "TERSE031" for d in diags)

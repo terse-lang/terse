@@ -13,6 +13,11 @@ out of the box.
   by the MCP server itself as `terse://spec/quickstart` and
   `terse://spec/full`, so the skill stays small.
 
+Durable agent memory (namespace `memory`) is a separate product:
+[`apps/terse-memory/`](../../apps/terse-memory/) — install with
+`pip install terse-memory` and `terse-memory setup`. Not part of this
+shared plugin payload.
+
 ### Also installable under Grok and OpenClaw
 
 This directory doubles as a Grok CLI plugin and an OpenClaw plugin

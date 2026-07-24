@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "terse": {
+      "command": "terse-mcp",
+      "args": []
+    },
+    "terse-brain": {
+      "command": "terse-brain-mcp",
+      "args": []
+    }
+  }
+}

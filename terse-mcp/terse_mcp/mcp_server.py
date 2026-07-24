@@ -86,8 +86,11 @@ from .config import (
     ensure_home_root,
     load_config,
     read_namespace_mapping_from_toml,
+    read_primer_map_from_toml,
     resolve_home_root,
     write_namespace_mapping_to_toml,
+    write_primer_map_to_toml,
+    _PRIMER_MAX_CHARS,
 )
 from .primer import build_primer
 from .register import add_register_subparser
@@ -662,21 +665,32 @@ def terse_command(
     queries: str | None = None,
     namespace: str = "default",
 ) -> CallToolResult:
-    """Apply TERSE mutations to a store, then optionally read post-mutation state.
+    """Apply TERSE mutations and/or run discovery queries against a store.
 
     A single ``terse_command`` call carries **two optional channels**:
-    ``declarations`` for mutations, and ``queries`` for a post-mutation
-    read (one or more ``?`` expressions, one per line, ``//`` comments
+    ``declarations`` for mutations, and ``queries`` for discovery reads
+    (one or more ``?`` expressions, one per line, ``//`` comments
     allowed). Both channels are multiline strings; at least one must be
     supplied. When both are present, ``declarations`` always runs
-    first and ``queries`` runs AFTER, against the same namespace, so
-    the read observes the just-applied changes.
+    first and ``queries`` runs AFTER, against the same namespace.
+
+    **Declarations are fire-and-forget.** A declaration that parses
+    ALWAYS applies — without exception. Do not re-query to "confirm" a
+    write. A syntax error is returned on the tool path; fix and
+    resubmit. Parsable state that was already loaded remains loaded.
+
+    **Queries are for discovery only** (answer a question, cold
+    orientation, recovery) — not write verification. Prefer
+    declarations-only calls when you are only mutating. Prefer
+    queries-only (or targeted queries) when you need to find
+    information. You may still combine both channels when a turn
+    truly needs a write *and* an unrelated discovery read; never
+    attach queries solely to prove a declaration landed.
 
     Commands never return results of their own — the ``queries`` channel
-    is the only read path in this call. Batch every mutation for a turn
-    into one ``declarations`` payload and attach the post-mutation read
-    as ``queries``; **one call does everything — never split a write and
-    its read-back into two calls.**
+    is the only content-bearing read path in this call (errors on
+    declarations still surface). Batch every mutation for a turn into
+    one ``declarations`` payload.
 
     Under the hood the two channels map to two ``terse-py`` CLI verbs
     in order: ``apply`` for the declarations channel, then (if provided)
@@ -1070,6 +1084,113 @@ def cmd_map(args: argparse.Namespace) -> int:
 
 
 # ---------------------------------------------------------------------------
+# `terse-mcp primer` — manage [primer] addenda in config.toml
+# ---------------------------------------------------------------------------
+
+def cmd_primer(args: argparse.Namespace) -> int:
+    """Add / list / remove entries in the ``[primer]`` addenda table.
+
+    UX mirrors ``terse-mcp map``:
+
+    * ``terse-mcp primer`` / ``--list`` → list current addenda (short
+      preview per entry so a listing stays scannable).
+    * ``terse-mcp primer <ns> <text>`` → add or replace the addendum
+      for ``<ns>``. Validates the token, enforces the per-addendum char
+      cap, then atomically rewrites the ``[primer]`` section of
+      ``config.toml``.
+    * ``terse-mcp primer --remove <ns>`` → delete the addendum.
+
+    All mutating shapes back up ``config.toml`` before overwriting
+    (same pattern as :func:`cmd_map`). Comments and every other
+    section survive the splice byte-for-byte.
+    """
+    home_root = _home_root_for_cli(args)
+    config_path = home_root / "config.toml"
+    mapping = read_primer_map_from_toml(config_path)
+
+    remove = getattr(args, "remove", None)
+    list_only = getattr(args, "list", False)
+    ns_arg = getattr(args, "namespace", None)
+    text_arg = getattr(args, "text", None)
+
+    if list_only or (
+        remove is None and ns_arg is None and text_arg is None
+    ):
+        if not mapping:
+            print(f"config: {config_path}")
+            print("no primer addenda configured.")
+            print("add one with: terse-mcp primer <namespace> <text>")
+            return 0
+        print(f"config: {config_path}")
+        print("primer addenda:")
+        for token in sorted(mapping):
+            body = mapping[token]
+            first_line = body.strip().splitlines()[0] if body.strip() else ""
+            preview = first_line if len(first_line) <= 72 else (
+                first_line[:69] + "..."
+            )
+            print(f"  {token} ({len(body)} chars) -- {preview}")
+        return 0
+
+    if remove is not None:
+        if not _CONFIG_NAMESPACE_RE.match(remove):
+            print(
+                f"error: invalid namespace token {remove!r}. Tokens must "
+                r"match ^[a-z0-9][a-z0-9_-]{0,63}$.",
+                file=sys.stderr,
+            )
+            return 1
+        if remove not in mapping:
+            print(f"namespace {remove!r} has no primer addendum in "
+                  f"{config_path}. No change.")
+            return 0
+        del mapping[remove]
+        write_primer_map_to_toml(config_path, mapping)
+        print(f"removed primer addendum for {remove!r} in {config_path}.")
+        return 0
+
+    if ns_arg is None or text_arg is None:
+        print(
+            "error: pass both <namespace> and <text> to add an "
+            "addendum, or use --list / --remove <namespace>.",
+            file=sys.stderr,
+        )
+        return 1
+
+    if not _CONFIG_NAMESPACE_RE.match(ns_arg):
+        print(
+            f"error: invalid namespace token {ns_arg!r}. Tokens must "
+            r"match ^[a-z0-9][a-z0-9_-]{0,63}$.",
+            file=sys.stderr,
+        )
+        return 1
+
+    if not text_arg.strip():
+        print(
+            "error: addendum text must be non-empty (use --remove to "
+            "delete an addendum).",
+            file=sys.stderr,
+        )
+        return 1
+
+    if len(text_arg) > _PRIMER_MAX_CHARS:
+        print(
+            f"error: addendum for {ns_arg!r} is {len(text_arg)} "
+            f"characters, which exceeds the per-addendum cap of "
+            f"{_PRIMER_MAX_CHARS}. Trim the text before re-running.",
+            file=sys.stderr,
+        )
+        return 1
+
+    mapping[ns_arg] = text_arg
+    home_root.mkdir(parents=True, exist_ok=True)
+    write_primer_map_to_toml(config_path, mapping)
+    print(f"primer addendum set for {ns_arg!r} in {config_path} "
+          f"({len(text_arg)} chars).")
+    return 0
+
+
+# ---------------------------------------------------------------------------
 # Argparse / entry point
 # ---------------------------------------------------------------------------
 
@@ -1200,6 +1321,40 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     map_p.set_defaults(func=cmd_map)
 
+    primer_p = sub.add_parser(
+        "primer",
+        help="Manage the [primer] addenda table in config.toml. Bare "
+             "form (or --list) prints the current addenda; "
+             "``<namespace> <text>`` adds or replaces (≤1000 chars); "
+             "``--remove <ns>`` deletes. An addendum is appended to "
+             "the FastMCP handshake for its namespace only when the "
+             "store exists on disk.",
+    )
+    primer_p.add_argument(
+        "namespace",
+        nargs="?",
+        help="Wire token whose primer addendum you want to set. "
+             "Validated against the same regex the MCP wire uses.",
+    )
+    primer_p.add_argument(
+        "text",
+        nargs="?",
+        help="Addendum body, ≤1000 characters. Wrap in quotes if it "
+             "contains shell metacharacters.",
+    )
+    primer_p.add_argument(
+        "--list",
+        action="store_true",
+        help="List current addenda (short preview per entry) and exit. "
+             "Same as bare `primer` with no arguments.",
+    )
+    primer_p.add_argument(
+        "--remove",
+        metavar="NS",
+        help="Remove the addendum for NS. No-op if NS has no addendum.",
+    )
+    primer_p.set_defaults(func=cmd_primer)
+
     add_register_subparser(sub)
 
     return parser
@@ -1227,6 +1382,38 @@ def _spec_text() -> str:
         )
 
 
+def _resolve_primer_addenda(
+    config: TerseMcpConfig,
+) -> list[tuple[str, str]]:
+    """Return the ordered ``(namespace, addendum)`` list to inject.
+
+    A stanza is emitted only when the namespace resolves to an
+    existing store on disk — a namespace the operator has declared but
+    never created yet is silently skipped so an install-in-progress
+    doesn't leak stale prompts to the AI. The store path is derived
+    the same way :func:`_resolve_store_path` does at wire time so a
+    mapped-namespace addendum honors the operator's mapping.
+
+    Iteration order is the sorted key order (deterministic across
+    boots so the primer text hashes stably in tests).
+    """
+    if not config.primer_map:
+        return []
+    stores_dir = config.home_root / "stores"
+    out: list[tuple[str, str]] = []
+    for token in sorted(config.primer_map):
+        mapped = config.namespace_map.get(token)
+        if mapped is not None:
+            path = mapped
+        elif token == "default":
+            path = config.state_file
+        else:
+            path = stores_dir / f"{token}.terse"
+        if path.exists():
+            out.append((token, config.primer_map[token]))
+    return out
+
+
 def build_mcp(config: TerseMcpConfig) -> FastMCP:
     """Construct a FastMCP instance wired with the primer, tools, and
     spec resources. Extracted so tests can build an isolated server
@@ -1234,7 +1421,8 @@ def build_mcp(config: TerseMcpConfig) -> FastMCP:
 
     The primer is deliberately path-free — see :func:`terse_mcp.primer.build_primer`.
     """
-    primer = build_primer(config.label, config.description)
+    addenda = _resolve_primer_addenda(config)
+    primer = build_primer(config.label, config.description, addenda=addenda)
     mcp = FastMCP(name="terse", instructions=primer)
 
     mcp.add_tool(
@@ -1244,28 +1432,31 @@ def build_mcp(config: TerseMcpConfig) -> FastMCP:
             "One-call, two-channel surface for a TERSE store. Both "
             "channels are optional multiline strings; at least one "
             "must be supplied. 'declarations' carries mutations "
-            "(apply); 'queries' carries one or more '?' expressions, "
-            "one per line, '//' comments allowed. When both are "
-            "present, declarations run first and queries ALWAYS run "
-            "AFTER against the same store, so the read observes the "
-            "just-applied changes. Commands never return results — "
-            "the queries channel is the only read path in this call, "
-            "and its output (the deduplicated union across every '?', "
-            "in state order with ancestors preserved) is the returned "
-            "content. Batch every mutation "
-            "for a turn into one 'declarations' payload and attach "
-            "the follow-up read as 'queries': one call does "
-            "everything — NEVER split a write and its read-back into "
-            "two calls. Optional 'namespace' picks the store "
-            "(default: 'default'); a missing namespace is created on "
-            "write when the operator has enabled that policy — a "
-            "queries-only call against a missing namespace always "
-            "errors regardless of policy. In-document '?' lines "
-            "inside 'declarations' are the in-place state-copy "
-            "mutation idiom, NOT a read channel — use the 'queries' "
-            "parameter for reads. If unsure of TERSE syntax, read "
-            "the terse://spec/quickstart resource first "
-            "(terse://spec/full for the complete guide)."
+            "(apply); 'queries' carries one or more '?' expressions "
+            "for discovery, one per line, '//' comments allowed. "
+            "When both are present, declarations run first and "
+            "queries run AFTER against the same store. "
+            "IRON RULE: declarations that parse ALWAYS apply — do "
+            "not re-query to verify a write. Use declarations-only "
+            "for fire-and-forget mutations; use queries only to "
+            "discover state (answer questions, orient cold, recover "
+            "from empty results). A syntax error is returned on the "
+            "tool path — fix and resubmit; parsable state remains. "
+            "Commands never return mutation results — the queries "
+            "channel is the only content-bearing read path, and its "
+            "output (deduplicated union across every '?', state "
+            "order, ancestors preserved) is the returned content "
+            "when queries are supplied. Batch mutations for a turn "
+            "into one 'declarations' payload. Optional 'namespace' "
+            "picks the store (default: 'default'); a missing "
+            "namespace is created on write when the operator has "
+            "enabled that policy — a queries-only call against a "
+            "missing namespace always errors regardless of policy. "
+            "In-document '?' lines inside 'declarations' are the "
+            "in-place state-copy mutation idiom, NOT a read channel "
+            "— use the 'queries' parameter for reads. If unsure of "
+            "TERSE syntax, read the terse://spec/quickstart resource "
+            "first (terse://spec/full for the complete guide)."
         ),
     )
     mcp.add_tool(
@@ -1306,7 +1497,9 @@ def main() -> None:
     parser = _build_parser()
     args = parser.parse_args()
 
-    if getattr(args, "cmd", None) in ("where", "init", "register", "map"):
+    if getattr(args, "cmd", None) in (
+        "where", "init", "register", "map", "primer",
+    ):
         rc = args.func(args)
         sys.exit(rc)
 
@@ -1317,7 +1510,7 @@ def main() -> None:
     _log.info(
         "terse-mcp boot: invocation=%s home_root=%s state_file=%s "
         "timeout=%ss lock_timeout=%ss label=%r description=%r "
-        "mappings=%s",
+        "mappings=%s primer=%s",
         _config.terse_invocation,
         _config.home_root,
         _config.state_file,
@@ -1326,6 +1519,7 @@ def main() -> None:
         _config.label,
         _config.description,
         sorted(_config.namespace_map),
+        sorted(_config.primer_map),
     )
 
     mcp = build_mcp(_config)

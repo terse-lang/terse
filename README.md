@@ -100,8 +100,10 @@ Directives are bracketed tails at end of line, always capitalized: placement (`F
 | [`terse-py/`](terse-py/) | Python implementation — parser, AST, state tree, library API, and CLI (`validate`, `parse`, `fmt`, `query`, `apply`). Zero runtime dependencies, file-backed; the engine underneath `terse-mcp` |
 | [`terse-mcp/`](terse-mcp/) | MCP server exposing a TERSE state store as two tools — `terse_command` (one call, two channels: `declarations` for mutations + `queries` for reads) and `terse_info` (introspection) — plus the spec on demand as MCP resources (`terse://spec/quickstart`, `terse://spec/full`) |
 | [`terse-integrations/`](terse-integrations/) | Per-host glue: the Claude Code / Cowork plugin (which also installs as an OpenClaw bundle), plus Grok, Hermes, and OpenClaw wiring |
-| [`terse-browser/`](terse-browser/) | Chatlog-style operator UI over the same three operations the AI uses (work in progress) |
-| [`terse-bench/`](terse-bench/) | Benchmarks (coming soon) |
+| [`apps/terse-brain/`](apps/terse-brain/) | Karpathy-style LLM wiki on TERSE — the `brain` namespace, `register-source`, lint, and an interactive HTML graph. Personal knowledge base for a single operator + agent |
+| [`apps/terse-memory/`](apps/terse-memory/) | Durable agent memory on TERSE — the `memory` namespace, `init`/`wire`/`setup`/`doctor`, and a policy-in-the-store protocol so every MCP host reads the same rules |
+| [`apps/terse-browser/`](terse-browser/) | Chatlog-style operator UI over the same three operations the AI uses (work in progress) |
+
 
 ## Quick start
 

@@ -48,16 +48,20 @@ def normalize_name(display_name: str) -> str:
       1. NFKC normalize the input.
       2. Replace '@' with '_at_'.
       3. Replace ' ' with '_'.
-      4. Strip every character not in (XID_Continue ∪ '_'). Hyphens
-         (and other non-XID punctuation like apostrophes) are dropped
-         here — they remain in the display form but are absent from
-         the handle. So `Stop-sign` → `Stopsign`, `O'Brien` → `OBrien`.
-      5. If empty after strip: return '' (caller decides whether to raise).
-      6. If first char is a decimal digit (Unicode Nd): prepend '_'. This is
+      4. Replace '-' (hyphen-minus) with '_'. Hyphens are display sugar;
+         the handle preserves the word-break they mark instead of eliding
+         it. So `Stop-sign` → `Stop_sign`, `high-quality item` →
+         `high_quality_item`.
+      5. Strip every remaining character not in (XID_Continue ∪ '_').
+         Apostrophes and other non-XID punctuation are dropped here —
+         they remain in the display form but are absent from the handle.
+         So `O'Brien` → `OBrien`.
+      6. If empty after strip: return '' (caller decides whether to raise).
+      7. If first char is a decimal digit (Unicode Nd): prepend '_'. This is
          the step that absorbs leading-digit display names — §8.1 permits
-         them in source, and step 6 turns them into valid handles.
+         them in source, and step 7 turns them into valid handles.
 
-    Returns the handle, or '' if no characters survive step 4. Use
+    Returns the handle, or '' if no characters survive step 5. Use
     ``check_identifier`` to obtain a TERSE021 diagnostic for the empty case.
     """
     if not display_name:
@@ -65,10 +69,11 @@ def normalize_name(display_name: str) -> str:
     result = unicodedata.normalize("NFKC", display_name)
     result = result.replace("@", "_at_")
     result = result.replace(" ", "_")
+    result = result.replace("-", "_")
     # Per-char filter: '_' is always allowed; otherwise the char must be
     # accepted as identifier-continue by the host (Python uses XID_Start /
-    # XID_Continue per UAX #31, matching the spec). Hyphens fall through
-    # this filter and are dropped.
+    # XID_Continue per UAX #31, matching the spec). Apostrophes and other
+    # non-XID punctuation fall through this filter and are dropped.
     result = "".join(c for c in result if c == "_" or ("_" + c).isidentifier())
     if not result:
         return ""

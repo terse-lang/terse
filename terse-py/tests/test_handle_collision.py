@@ -23,14 +23,14 @@ class TestHandleCollisionParse:
         assert ei.value.code == "TERSE031"
         assert "Big_Resort" in str(ei.value)
 
-    def test_nested_container_hyphen_vs_dropped(self):
-        # After Fix #4 hyphens drop: `Stop-sign` and `Stopsign` both
-        # handle to `Stopsign`. Different displays, same handle.
-        src = "# Park\n## Stop-sign\n## Stopsign\n"
+    def test_nested_container_space_vs_hyphen(self):
+        # Under the hyphen→underscore rule: `Stop sign` and `Stop-sign`
+        # both handle to `Stop_sign`. Different displays, same handle.
+        src = "# Park\n## Stop sign\n## Stop-sign\n"
         with pytest.raises(terse.TerseError) as ei:
             terse.parse(src)
         assert ei.value.code == "TERSE031"
-        assert "Stopsign" in str(ei.value)
+        assert "Stop_sign" in str(ei.value)
 
     def test_apostrophe_drop_collision(self):
         src = "# People\n## O'Brien\n## OBrien\n"
@@ -40,8 +40,8 @@ class TestHandleCollisionParse:
 
     def test_object_handle_collision(self):
         # Two objects under the same container with displays that
-        # normalize to the same handle.
-        src = "# Inv\nStop-sign\nStopsign\n"
+        # normalize to the same handle: space and hyphen both → `_`.
+        src = "# Inv\nStop sign\nStop-sign\n"
         with pytest.raises(terse.TerseError) as ei:
             terse.parse(src)
         assert ei.value.code == "TERSE031"
@@ -79,7 +79,7 @@ class TestHandleCollisionValidate:
         assert "Big_Resort" in terse031[0].message
 
     def test_object_collision_diagnostic(self):
-        src = "# Inv\nStop-sign\nStopsign\n"
+        src = "# Inv\nStop sign\nStop-sign\n"
         diags = validate(src)
         terse031 = [d for d in diags if d.code == "TERSE031"]
         assert len(terse031) >= 1
@@ -89,10 +89,11 @@ class TestHandleCollisionScope:
     """Collisions are scoped per-parent. Uncle/nephew handles are fine."""
 
     def test_uncle_nephew_handles_dont_collide(self):
-        # `Stop-sign` lives under Park; `Stopsign` lives under Other.
-        # Different parents, no collision.
+        # `Stop sign` lives under Park; `Stop-sign` lives under Other —
+        # both handle to `Stop_sign`, but under different parents, so
+        # per-parent scoping means no collision.
         tree = terse.parse(
-            "# Park\n## Stop-sign\n# Other\n## Stopsign\n"
+            "# Park\n## Stop sign\n# Other\n## Stop-sign\n"
         )
         assert "Park" in {r.display_name for r in tree.roots}
         assert "Other" in {r.display_name for r in tree.roots}
