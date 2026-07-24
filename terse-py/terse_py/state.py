@@ -1794,8 +1794,8 @@ def _check_handle_collision(
     existing: Container | Object, incoming: Container | Object,
 ) -> None:
     """Raise TERSE031 when two siblings share a normalized handle but
-    have different display names (`Stop-sign` and `Stopsign` both map
-    to `Stopsign`). Same-display re-declarations are intentional —
+    have different display names (`Stop sign` and `Stop-sign` both map
+    to `Stop_sign`). Same-display re-declarations are intentional —
     that's how containers re-open for additional children — and
     silently merge as before.
     """

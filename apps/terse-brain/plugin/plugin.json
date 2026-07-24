@@ -1,0 +1,21 @@
+{
+  "name": "terse-brain",
+  "displayName": "TERSE Brain",
+  "version": "0.1.0",
+  "description": "Karpathy-style LLM wiki on TERSE — skill for the brain namespace plus the shared terse-mcp server. Wire with `terse-brain wire` so namespace brain maps to your brain.terse.",
+  "author": {
+    "name": "Lou Houlemarde",
+    "email": "lou.houlemarde@gmail.com"
+  },
+  "homepage": "https://github.com/terse-lang/terse-brain",
+  "repository": "https://github.com/terse-lang/terse-brain",
+  "license": "Apache-2.0",
+  "keywords": [
+    "terse",
+    "brain",
+    "llm-wiki",
+    "knowledge-base",
+    "mcp",
+    "agent"
+  ]
+}

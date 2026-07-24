@@ -1,4 +1,4 @@
-# TERSE 0.2.8 — Parser State Machine
+# TERSE 0.3.0 — Parser State Machine
 
 > State diagrams for the TERSE line-oriented parser.
 >

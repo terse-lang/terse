@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>TERSE Brain Diagram</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --panel: #121722;
+    --panel-2: #1a2130;
+    --border: #2a3344;
+    --text: #e6edf7;
+    --muted: #8b97ab;
+    --accent: #6ee7ff;
+    --raw: #f5a524;
+    --entity: #5b9dff;
+    --concept: #b388ff;
+    --claim: #3dd68c;
+    --synthesis: #ff7ab8;
+    --log: #6b7385;
+    --other: #9aa5b5;
+    --disputed: #ff5c5c;
+    --supersedes: #ff9f43;
+    --parent: #2f3b52;
+    --cites: #f5a52488;
+    --ref: #b388ff66;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%;
+    background: var(--bg); color: var(--text);
+    font: 13px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  #app {
+    display: grid;
+    grid-template-columns: 280px 1fr 320px;
+    grid-template-rows: 56px 1fr;
+    height: 100%;
+  }
+  header {
+    grid-column: 1 / -1;
+    display: flex; align-items: center; gap: 16px;
+    padding: 0 18px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg, #101522 0%, #0b0e14 100%);
+  }
+  header h1 {
+    margin: 0; font-size: 15px; font-weight: 600; letter-spacing: 0.02em;
+  }
+  header h1 span { color: var(--accent); font-weight: 500; }
+  header .meta { color: var(--muted); font-size: 12px; }
+  header .spacer { flex: 1; }
+  .btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
+  button, .toggle {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 10px;
+    cursor: pointer;
+    font: inherit;
+  }
+  button:hover, .toggle:hover { border-color: var(--accent); }
+  button.active, .toggle.active {
+    background: #1c2a3d;
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  aside, #detail {
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    overflow: auto;
+    padding: 14px 14px 24px;
+  }
+  #detail { border-right: none; border-left: 1px solid var(--border); }
+  #graph {
+    position: relative;
+    overflow: hidden;
+    background:
+      radial-gradient(ellipse at center, #121a2a 0%, var(--bg) 70%);
+  }
+  #graph canvas { display: block; }
+  h2 {
+    margin: 0 0 10px;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+  }
+  .section { margin-bottom: 18px; }
+  label.kind {
+    display: flex; align-items: center; gap: 8px;
+    padding: 4px 0; cursor: pointer; user-select: none;
+  }
+  label.kind input { accent-color: var(--accent); }
+  .swatch {
+    width: 10px; height: 10px; border-radius: 50%;
+    box-shadow: 0 0 8px currentColor;
+  }
+  .swatch.raw { background: var(--raw); color: var(--raw); }
+  .swatch.entity { background: var(--entity); color: var(--entity); }
+  .swatch.concept { background: var(--concept); color: var(--concept); }
+  .swatch.claim { background: var(--claim); color: var(--claim); }
+  .swatch.synthesis { background: var(--synthesis); color: var(--synthesis); }
+  .swatch.logentry { background: var(--log); color: var(--log); }
+  .swatch.other { background: var(--other); color: var(--other); }
+  .count { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+  input[type="search"] {
+    width: 100%;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 8px 10px;
+  }
+  input[type="search"]:focus { outline: 1px solid var(--accent); }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 8px; }
+  #detail .empty { color: var(--muted); padding-top: 40px; text-align: center; }
+  #detail .title {
+    font-size: 18px; font-weight: 600; margin: 0 0 6px; word-break: break-word;
+  }
+  #detail .kind-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    border: 1px solid var(--border);
+    margin-bottom: 10px;
+  }
+  #detail .path { color: var(--muted); font-family: ui-monospace, Consolas, monospace; font-size: 11px; word-break: break-all; }
+  #detail .flags { margin: 8px 0; display: flex; gap: 6px; flex-wrap: wrap; }
+  #detail .flag {
+    background: #3a1a1a; color: var(--disputed);
+    border: 1px solid #6a2a2a;
+    border-radius: 6px; padding: 2px 8px; font-size: 11px;
+  }
+  #detail .flag.stale { background: #2a2a1a; color: #d4c36a; border-color: #5a5020; }
+  #detail .flag.superseded { background: #2a2010; color: var(--supersedes); border-color: #6a4010; }
+  #detail dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px 10px;
+    margin: 12px 0;
+  }
+  #detail dt { color: var(--muted); }
+  #detail dd { margin: 0; word-break: break-word; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+  #detail .body {
+    margin-top: 12px;
+    padding: 10px;
+    background: var(--panel-2);
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 40vh;
+    overflow: auto;
+  }
+  #detail .neighbors { margin-top: 14px; }
+  #detail .neighbors a {
+    display: block;
+    color: var(--accent);
+    text-decoration: none;
+    padding: 3px 0;
+    cursor: pointer;
+  }
+  #detail .neighbors a:hover { text-decoration: underline; }
+  .stat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .stat {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+  }
+  .stat b { display: block; font-size: 16px; }
+  .stat span { color: var(--muted); font-size: 11px; }
+  #tooltip {
+    position: absolute;
+    pointer-events: none;
+    background: #0e1420ee;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 12px;
+    display: none;
+    z-index: 5;
+    max-width: 260px;
+  }
+  @media (max-width: 960px) {
+    #app { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr auto; }
+    aside, #detail { max-height: 220px; border: none; border-bottom: 1px solid var(--border); }
+    #graph { min-height: 50vh; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>TERSE <span>Brain</span></h1>
+    <div class="meta" id="hdr-meta">loading…</div>
+    <div class="spacer"></div>
+    <div class="btn-row">
+      <button type="button" id="mode-force" class="active" title="Obsidian-style force layout">Force</button>
+      <button type="button" id="mode-rings" title="Concentric TERSE layers">Rings</button>
+      <button type="button" id="btn-fit">Fit</button>
+      <button type="button" id="btn-reheat">Reheat</button>
+    </div>
+  </header>
+
+  <aside>
+    <div class="section">
+      <h2>Search</h2>
+      <input type="search" id="search" placeholder="Filter nodes…" autocomplete="off" />
+    </div>
+    <div class="section">
+      <h2>Kinds</h2>
+      <div id="kind-filters"></div>
+    </div>
+    <div class="section">
+      <h2>Edges</h2>
+      <label class="kind"><input type="checkbox" data-edge="cites" checked /> cites → Raw</label>
+      <label class="kind"><input type="checkbox" data-edge="ref" checked /> wiki refs</label>
+      <label class="kind"><input type="checkbox" data-edge="parent" checked /> hierarchy</label>
+      <label class="kind"><input type="checkbox" data-edge="supersedes" checked /> supersedes</label>
+      <label class="kind"><input type="checkbox" data-edge="disputes" checked /> disputes</label>
+    </div>
+    <div class="section">
+      <h2>Status</h2>
+      <label class="kind"><input type="checkbox" id="only-flagged" /> disputed / superseded / stale only</label>
+    </div>
+    <div class="section">
+      <h2>Stats</h2>
+      <div class="stat-grid" id="stats"></div>
+      <p class="hint">Drag nodes · scroll to zoom · click for detail. Rings = Raw → wiki → claims → synthesis.</p>
+    </div>
+  </aside>
+
+  <div id="graph">
+    <div id="tooltip"></div>
+  </div>
+
+  <div id="detail">
+    <div class="empty" id="detail-empty">Select a node to inspect attributes, body text, and neighbors.</div>
+    <div id="detail-body" hidden></div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/force-graph@1.49.0/dist/force-graph.min.js"></script>
+<script>
+const GRAPH = /*__GRAPH_JSON__*/;
+
+const COLORS = {
+  Raw: getCss('--raw'),
+  Entity: getCss('--entity'),
+  Concept: getCss('--concept'),
+  Claim: getCss('--claim'),
+  Synthesis: getCss('--synthesis'),
+  LogEntry: getCss('--log'),
+  Other: getCss('--other'),
+};
+const EDGE_COLORS = {
+  parent: getCss('--parent'),
+  cites: getCss('--cites'),
+  ref: getCss('--ref'),
+  supersedes: getCss('--supersedes'),
+  disputes: getCss('--disputed'),
+};
+
+function getCss(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+// --- state ---
+const kindSet = new Set(Object.keys(COLORS));
+const enabledKinds = new Set(kindSet);
+const enabledEdges = new Set(['cites', 'ref', 'parent', 'supersedes', 'disputes']);
+let onlyFlagged = false;
+let searchQ = '';
+let mode = 'force'; // force | rings
+let selectedId = null;
+
+const nodesById = Object.fromEntries(GRAPH.nodes.map(n => [n.id, n]));
+const degree = {};
+for (const n of GRAPH.nodes) degree[n.id] = 0;
+for (const l of GRAPH.links) {
+  degree[l.source] = (degree[l.source] || 0) + 1;
+  degree[l.target] = (degree[l.target] || 0) + 1;
+}
+for (const n of GRAPH.nodes) n.degree = degree[n.id] || 0;
+
+// --- UI chrome ---
+document.getElementById('hdr-meta').textContent =
+  `${GRAPH.meta.node_count || GRAPH.nodes.length} nodes · ${GRAPH.meta.link_count || GRAPH.links.length} edges` +
+  (GRAPH.meta.source ? ` · ${shortPath(GRAPH.meta.source)}` : '');
+
+const kindFilters = document.getElementById('kind-filters');
+const kindCounts = {};
+for (const n of GRAPH.nodes) kindCounts[n.kind] = (kindCounts[n.kind] || 0) + 1;
+for (const kind of Object.keys(COLORS)) {
+  if (!kindCounts[kind]) continue;
+  const lab = document.createElement('label');
+  lab.className = 'kind';
+  lab.innerHTML = `<input type="checkbox" data-kind="${kind}" checked />
+    <span class="swatch ${kind.toLowerCase()}"></span>
+    <span>${kind}</span>
+    <span class="count">${kindCounts[kind]}</span>`;
+  kindFilters.appendChild(lab);
+}
+kindFilters.addEventListener('change', (e) => {
+  const t = e.target;
+  if (t.dataset.kind) {
+    if (t.checked) enabledKinds.add(t.dataset.kind);
+    else enabledKinds.delete(t.dataset.kind);
+    refreshGraph();
+  }
+});
+document.querySelectorAll('input[data-edge]').forEach(el => {
+  el.addEventListener('change', () => {
+    if (el.checked) enabledEdges.add(el.dataset.edge);
+    else enabledEdges.delete(el.dataset.edge);
+    refreshGraph();
+  });
+});
+document.getElementById('only-flagged').addEventListener('change', (e) => {
+  onlyFlagged = e.target.checked;
+  refreshGraph();
+});
+document.getElementById('search').addEventListener('input', (e) => {
+  searchQ = e.target.value.trim().toLowerCase();
+  refreshGraph();
+});
+
+document.getElementById('mode-force').onclick = () => setMode('force');
+document.getElementById('mode-rings').onclick = () => setMode('rings');
+document.getElementById('btn-fit').onclick = () => Graph.zoomToFit(400, 40);
+document.getElementById('btn-reheat').onclick = () => {
+  if (mode === 'force') {
+    const { nodes } = Graph.graphData();
+    for (const n of nodes) { n.fx = undefined; n.fy = undefined; }
+  }
+  Graph.d3ReheatSimulation();
+};
+
+function setMode(m) {
+  mode = m;
+  document.getElementById('mode-force').classList.toggle('active', m === 'force');
+  document.getElementById('mode-rings').classList.toggle('active', m === 'rings');
+  refreshGraph();
+}
+
+function shortPath(p) {
+  if (!p) return '';
+  const parts = p.replace(/\\/g, '/').split('/');
+  return parts.slice(-3).join('/');
+}
+
+function updateStats(visibleNodes, visibleLinks) {
+  const el = document.getElementById('stats');
+  el.innerHTML = `
+    <div class="stat"><b>${visibleNodes.length}</b><span>visible nodes</span></div>
+    <div class="stat"><b>${visibleLinks.length}</b><span>visible edges</span></div>
+    <div class="stat"><b>${visibleNodes.filter(n => n.flags && n.flags.length).length}</b><span>flagged</span></div>
+    <div class="stat"><b>${(GRAPH.meta.kinds && GRAPH.meta.kinds.Raw) || kindCounts.Raw || 0}</b><span>raw sources</span></div>
+  `;
+}
+
+// --- filtering ---
+function filterData() {
+  const nodes = GRAPH.nodes.filter(n => {
+    if (!enabledKinds.has(n.kind)) return false;
+    if (onlyFlagged && !(n.flags && n.flags.length)) return false;
+    if (searchQ) {
+      const hay = (n.label + ' ' + n.id + ' ' + (n.text || '')).toLowerCase();
+      if (!hay.includes(searchQ)) return false;
+    }
+    return true;
+  });
+  const ids = new Set(nodes.map(n => n.id));
+  const links = GRAPH.links.filter(l => {
+    if (!enabledEdges.has(l.type)) return false;
+    const s = typeof l.source === 'object' ? l.source.id : l.source;
+    const t = typeof l.target === 'object' ? l.target.id : l.target;
+    return ids.has(s) && ids.has(t);
+  });
+  // clone lightly so force-graph doesn't mutate master
+  return {
+    nodes: nodes.map(n => ({ ...n })),
+    links: links.map(l => ({
+      source: typeof l.source === 'object' ? l.source.id : l.source,
+      target: typeof l.target === 'object' ? l.target.id : l.target,
+      type: l.type,
+    })),
+  };
+}
+
+// --- ring positions ---
+function placeRings(nodes) {
+  const byLayer = {};
+  for (const n of nodes) {
+    const L = n.layer ?? 2;
+    (byLayer[L] ||= []).push(n);
+  }
+  const layers = Object.keys(byLayer).map(Number).sort((a, b) => a - b);
+  const baseR = 80;
+  const step = 90;
+  for (const L of layers) {
+    const group = byLayer[L];
+    const R = baseR + L * step;
+    group.forEach((n, i) => {
+      const angle = (2 * Math.PI * i) / group.length - Math.PI / 2;
+      n.ringX = Math.cos(angle) * R;
+      n.ringY = Math.sin(angle) * R;
+    });
+  }
+}
+
+// --- graph ---
+const graphEl = document.getElementById('graph');
+const tooltip = document.getElementById('tooltip');
+
+const Graph = ForceGraph()(graphEl)
+  .backgroundColor('#00000000')
+  .nodeId('id')
+  .nodeLabel(null)
+  .nodeRelSize(5)
+  .linkColor(l => EDGE_COLORS[l.type] || '#445')
+  .linkWidth(l => l.type === 'cites' ? 1.4 : l.type === 'parent' ? 0.6 : 1.1)
+  .linkDirectionalArrowLength(l => l.type === 'parent' ? 0 : 3.5)
+  .linkDirectionalArrowRelPos(1)
+  .linkCurvature(l => l.type === 'parent' ? 0 : 0.12)
+  .cooldownTicks(120)
+  .onNodeHover(node => {
+    graphEl.style.cursor = node ? 'pointer' : 'default';
+    if (node) {
+      tooltip.style.display = 'block';
+      tooltip.textContent = `${node.label} · ${node.kind}`;
+    } else {
+      tooltip.style.display = 'none';
+    }
+  })
+  .onNodeClick(node => {
+    selectedId = node.id;
+    showDetail(node.id);
+    Graph.nodeColor(Graph.nodeColor()); // redraw highlight
+  })
+  .onBackgroundClick(() => {
+    selectedId = null;
+    showDetail(null);
+  })
+  .nodeCanvasObject((node, ctx, globalScale) => {
+    const r = Math.max(3, 3 + Math.sqrt(node.degree || 0) * 1.4);
+    const color = COLORS[node.kind] || COLORS.Other;
+    const flagged = node.flags && node.flags.length;
+    const isSel = node.id === selectedId;
+
+    // glow
+    ctx.beginPath();
+    ctx.arc(node.x, node.y, r + (isSel ? 5 : flagged ? 3 : 1.5), 0, 2 * Math.PI);
+    ctx.fillStyle = isSel ? '#6ee7ff55' : flagged ? '#ff5c5c44' : color + '33';
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(node.x, node.y, r, 0, 2 * Math.PI);
+    ctx.fillStyle = color;
+    ctx.fill();
+    if (isSel) {
+      ctx.strokeStyle = '#6ee7ff';
+      ctx.lineWidth = 2 / globalScale;
+      ctx.stroke();
+    } else if (flagged) {
+      ctx.strokeStyle = '#ff5c5c';
+      ctx.lineWidth = 1.5 / globalScale;
+      ctx.stroke();
+    }
+
+    // labels for hubs / selected / search hits
+    const showLabel = isSel || node.degree >= 6 || (searchQ && node.label.toLowerCase().includes(searchQ));
+    if (showLabel && globalScale > 0.55) {
+      const fontSize = Math.max(10 / globalScale, 2.5);
+      ctx.font = `${fontSize}px Segoe UI, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = '#e6edf7';
+      ctx.fillText(node.label, node.x, node.y + r + 2);
+    }
+  })
+  .nodePointerAreaPaint((node, color, ctx) => {
+    const r = Math.max(3, 3 + Math.sqrt(node.degree || 0) * 1.4) + 2;
+    ctx.beginPath();
+    ctx.arc(node.x, node.y, r, 0, 2 * Math.PI);
+    ctx.fillStyle = color;
+    ctx.fill();
+  });
+
+// track mouse for tooltip
+graphEl.addEventListener('mousemove', (e) => {
+  if (tooltip.style.display === 'none') return;
+  const rect = graphEl.getBoundingClientRect();
+  tooltip.style.left = (e.clientX - rect.left + 12) + 'px';
+  tooltip.style.top = (e.clientY - rect.top + 12) + 'px';
+});
+
+function refreshGraph() {
+  const data = filterData();
+  placeRings(data.nodes);
+  if (mode === 'rings') {
+    // Soft-fixed ring positions (Obsidian alternative: architecture as geometry).
+    for (const n of data.nodes) {
+      n.fx = n.ringX;
+      n.fy = n.ringY;
+      n.x = n.ringX;
+      n.y = n.ringY;
+    }
+    try {
+      Graph.d3Force('charge').strength(-20);
+      Graph.d3Force('link').distance(24).strength(0.08);
+    } catch (_) { /* force accessors may differ by version */ }
+  } else {
+    for (const n of data.nodes) {
+      n.fx = undefined;
+      n.fy = undefined;
+    }
+    try {
+      Graph.d3Force('charge').strength(-120);
+      Graph.d3Force('link').distance(40).strength(0.4);
+    } catch (_) { /* ignore */ }
+  }
+  updateStats(data.nodes, data.links);
+  Graph.graphData(data);
+  setTimeout(() => {
+    Graph.d3ReheatSimulation();
+    Graph.zoomToFit(400, 50);
+  }, 50);
+}
+
+function showDetail(id) {
+  const empty = document.getElementById('detail-empty');
+  const body = document.getElementById('detail-body');
+  if (!id || !nodesById[id]) {
+    empty.hidden = false;
+    body.hidden = true;
+    return;
+  }
+  empty.hidden = true;
+  body.hidden = false;
+  const n = nodesById[id];
+  const color = COLORS[n.kind] || COLORS.Other;
+  const flags = (n.flags || []).map(f => `<span class="flag ${f}">${f}</span>`).join('');
+  const attrs = Object.entries(n.attrs || {}).map(
+    ([k, v]) => `<dt>${escapeHtml(k)}</dt><dd>${escapeHtml(String(v))}</dd>`
+  ).join('');
+
+  // neighbors
+  const neigh = [];
+  for (const l of GRAPH.links) {
+    const s = l.source, t = l.target;
+    if (s === id) neigh.push({ id: t, dir: '→', type: l.type });
+    else if (t === id) neigh.push({ id: s, dir: '←', type: l.type });
+  }
+  neigh.sort((a, b) => a.type.localeCompare(b.type) || a.id.localeCompare(b.id));
+  const neighHtml = neigh.slice(0, 40).map(x => {
+    const lab = nodesById[x.id]?.label || x.id;
+    return `<a data-id="${escapeHtml(x.id)}">${x.dir} [${x.type}] ${escapeHtml(lab)}</a>`;
+  }).join('');
+
+  body.innerHTML = `
+    <div class="kind-badge" style="color:${color};border-color:${color}66">${escapeHtml(n.kind)}</div>
+    <h3 class="title">${escapeHtml(n.label)}</h3>
+    <div class="path">@${escapeHtml(n.path || n.id)}</div>
+    <div class="flags">${flags}</div>
+    <dl>${attrs || '<dt>—</dt><dd>no attributes</dd>'}</dl>
+    ${n.text ? `<div class="body">${escapeHtml(n.text)}</div>` : ''}
+    <div class="neighbors">
+      <h2>Neighbors (${neigh.length})</h2>
+      ${neighHtml || '<span class="hint">No edges to visible kinds.</span>'}
+    </div>
+  `;
+  body.querySelectorAll('a[data-id]').forEach(a => {
+    a.addEventListener('click', () => {
+      selectedId = a.dataset.id;
+      showDetail(selectedId);
+      const gNode = Graph.graphData().nodes.find(x => x.id === selectedId);
+      if (gNode) {
+        Graph.centerAt(gNode.x, gNode.y, 600);
+        Graph.zoom(2.2, 600);
+      }
+      Graph.nodeColor(Graph.nodeColor());
+    });
+  });
+}
+
+function escapeHtml(s) {
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+// boot
+refreshGraph();
+setTimeout(() => Graph.zoomToFit(500, 50), 700);
+</script>
+</body>
+</html>

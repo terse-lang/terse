@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "terse-py"
-version = "0.1.1"
+version = "0.2.0"
 description = "Python implementation of the TERSE state language — parser, AST, state tree, and API"
 readme = "README.md"
 requires-python = ">=3.12"

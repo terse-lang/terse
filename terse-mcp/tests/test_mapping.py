@@ -445,8 +445,9 @@ class TestInfoInventoryWithMappings:
 
         Bracket-access on a Container is attribute-only in terse-py's
         API; children are dot-accessed by normalized name (hyphens
-        collapse). Iterating ``.objects`` avoids the normalization
-        round-trip and keeps the test readable for hyphenated names.
+        become underscores). Iterating ``.objects`` avoids the
+        normalization round-trip and keeps the test readable for
+        hyphenated names.
         """
         import terse_py
         tree = terse_py.parse(body)

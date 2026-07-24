@@ -1,4 +1,4 @@
-# TERSE 0.2.8 — AST Node Types
+# TERSE 0.3.0 — AST Node Types
 
 > TypeScript-style interface definitions for the Abstract Syntax Tree
 > produced by the TERSE parser. Companion to the grammar

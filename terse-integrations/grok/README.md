@@ -27,8 +27,12 @@ holds only Grok-native wiring instructions.
   description, `allow_namespace_create`, namespace inventory). Not part
   of the write/read surface.
 
-- **Optional skill** — `using-terse` (from the shared plugin payload)
-  if you install the full plugin (Option B below).
+- **Optional skill** — `using-terse` (from the shared plugin payload) if you install the full plugin (Option B below).
+- **Durable memory** — not in this folder. Use
+  [`apps/terse-memory/`](../../apps/terse-memory/) (`pip install terse-memory`,
+  then `terse-memory setup`). That product owns the `memory` namespace,
+  primer, lint, and the `using-terse-memory` skill for every host.
+
 
 ## Default store — does MCP create one?
 

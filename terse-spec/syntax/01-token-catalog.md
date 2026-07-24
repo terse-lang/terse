@@ -1,4 +1,4 @@
-# TERSE 0.2.8 — Token Catalog
+# TERSE 0.3.0 — Token Catalog
 
 ---
 

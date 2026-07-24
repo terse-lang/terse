@@ -11,13 +11,17 @@ full guide. Tools: ``terse_command`` (both channels), ``terse_info``
 ``terse_command(declarations=None, queries=None, namespace)``: both
 channels optional multiline strings; at least one required.
 ``declarations`` (mutations) runs first; ``queries`` (``?`` lines,
-``//`` comments) ALWAYS runs AFTER against the same store — reading
-just-applied changes. **Commands never return results** — ``queries``
-output is the returned content. **One call does everything — NEVER
-split a write and its read-back.** Errors on ``declarations`` still
-run ``queries``. Queries result = deduplicated union across every
-``?``, state order, ancestors preserved. In-document ``?`` inside
-``declarations`` = in-place state-copy MUTATION, NOT a read.
+``//`` comments) runs AFTER when supplied. **Declarations that parse
+ALWAYS apply** — fire-and-forget; do not re-query to verify a write.
+Use **declarations-only** for mutations; use **queries** only for
+discovery (answer, orient, recover). A syntax error is returned on
+the tool path — fix and resubmit; parsable state remains. **Commands
+never return mutation results** — ``queries`` output is the returned
+content when present. Errors on ``declarations`` still run
+``queries`` if both were sent. Queries result = deduplicated union
+across every ``?``, state order, ancestors preserved. In-document
+``?`` inside ``declarations`` = in-place state-copy MUTATION, NOT a
+read.
 
 ## Namespaces
 Optional ``namespace`` (``^[a-z0-9][a-z0-9_-]{{0,63}}$``). Omitted →

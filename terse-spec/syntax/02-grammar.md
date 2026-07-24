@@ -1,4 +1,4 @@
-# TERSE 0.2.8 — Formal Grammar
+# TERSE 0.3.0 — Formal Grammar
 
 > EBNF notation for the TERSE state language.
 > Companion to the token catalog (`01-token-catalog.md`).
@@ -291,7 +291,7 @@ WS1             = ( ' ' | '\t' ) { ' ' | '\t' } ;
 
 Display names are normalized for machine access:
 - Spaces → `_`
-- Hyphens → dropped (e.g., `Stop-sign` → `Stopsign`)
+- Hyphens → `_` (e.g., `Stop-sign` → `Stop_sign`)
 - Apostrophes → dropped (e.g., `O'Brien` → `OBrien`)
 - Leading digit → prefix `_`
 

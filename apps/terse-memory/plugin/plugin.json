@@ -1,0 +1,21 @@
+{
+  "name": "terse-memory",
+  "displayName": "TERSE Memory",
+  "version": "0.1.0",
+  "description": "Durable agent memory as a TERSE store. Ships the using-terse-memory skill and reuses the shared terse-mcp server. Wire with `terse-memory wire` so namespace memory maps to your memory.terse and the primer stanza rides the FastMCP handshake.",
+  "author": {
+    "name": "Lou Houlemarde",
+    "email": "lou.houlemarde@gmail.com"
+  },
+  "homepage": "https://github.com/terse-lang/terse-memory",
+  "repository": "https://github.com/terse-lang/terse-memory",
+  "license": "Apache-2.0",
+  "keywords": [
+    "terse",
+    "memory",
+    "agent",
+    "mcp",
+    "long-term-memory",
+    "personalization"
+  ]
+}

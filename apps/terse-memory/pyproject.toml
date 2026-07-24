@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "terse-memory"
+version = "0.1.0"
+description = "Durable agent memory as a TERSE store — one namespace, one self-describing store, one protocol. No hooks, no embeddings; the model is the memory manager and the store is the framework."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { file = "LICENSE" }
+authors = [{ name = "Lou Houlemarde", email = "lou.houlemarde@gmail.com" }]
+keywords = ["terse", "memory", "agent", "mcp", "long-term-memory", "personalization"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Libraries",
+]
+dependencies = [
+    "terse-py",
+    "terse-mcp",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+test = ["pytest"]
+
+[project.scripts]
+terse-memory = "terse_memory.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/terse-lang/terse-memory"
+Repository = "https://github.com/terse-lang/terse-memory"
+Specification = "https://github.com/terse-lang/spec"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["terse_memory*"]
+
+[tool.setuptools.package-data]
+terse_memory = ["data/*.terse", "skills/using-terse-memory/*.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
